@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="동행복권 로또 6/45 역대 당첨번호 통계로 번호를 뽑아 보는 추출기. 재미로만 써 주세요.">
+<meta name="theme-color" content="#2E49D1">
+<meta property="og:title" content="통계로 추출하는 로또 6/45">
+<meta property="og:description" content="역대 당첨번호 통계와 배합 조건으로 번호 뽑기">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23F2B600'/%3E%3Ctext x='32' y='42' font-size='28' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3E7%3C/text%3E%3C/svg%3E">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;-webkit-text-size-adjust:100%}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>통계로 추출하는 로또 6/45</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&family=Do+Hyeon&display=swap">
+<style>
+/* Layout: one column "추첨표" — stats strip on top, then a two-pane worktable (조건 ↔ 결과) that stacks on phones */
+:root{
+  --bg:#F3F5F9; --panel:#FFFFFF; --fg:#151A2E; --muted:#5D6580; --line:#DCE1EC;
+  --accent:#2E49D1; --accent-soft:#E6EAFB; --warn:#B4541A; --ok:#1F7A4D;
+  --b1:#F2B600; --b2:#4BB5E8; --b3:#F05A5A; --b4:#8F96A3; --b5:#8DC63F;
+  --f-display:"Do Hyeon","IBM Plex Sans KR",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1220; --panel:#171B2D; --fg:#E7EAF4; --muted:#98A0BA; --line:#2A3048;
+  --accent:#8197FF; --accent-soft:#232A4A; --warn:#F0A060; --ok:#5CCB8F; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1220; --panel:#171B2D; --fg:#E7EAF4; --muted:#98A0BA; --line:#2A3048;
+  --accent:#8197FF; --accent-soft:#232A4A; --warn:#F0A060; --ok:#5CCB8F; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1,h2{font-family:var(--f-display);font-weight:400;text-wrap:balance;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1}
+h2{font-size:22px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;font-weight:500}
+.lead{color:var(--muted);margin:6px 0 0;max-width:62ch}
+.note{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 14px;font-size:13.5px;color:var(--muted)}
+.note b{color:var(--fg)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* balls */
+.ball{--c:var(--b1);width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;flex:none;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.55),rgba(255,255,255,0) 45%),var(--c);
+  color:#fff;font-family:var(--f-num);font-weight:600;font-size:14px;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.ball.lg{width:44px;height:44px;font-size:17px}
+.ball.sm{width:28px;height:28px;font-size:12px}
+.c2{--c:var(--b2)}.c3{--c:var(--b3)}.c4{--c:var(--b4)}.c5{--c:var(--b5)}
+
+/* stats */
+.stats-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.chart-box{overflow-x:auto;margin-top:14px}
+#chart{display:block;width:100%;min-width:640px;height:220px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.trio>div{border-top:2px solid var(--line);padding-top:10px;min-width:0}
+.trio h3{margin:0 0 8px;font-size:14px;font-weight:700}
+.trio .balls{display:flex;flex-wrap:wrap;gap:6px}
+.trio .cap{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* worktable */
+.work{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.group{display:flex;flex-direction:column;gap:8px;padding-block:14px;border-top:1px solid var(--line)}
+.group:first-of-type{border-top:0;padding-top:4px}
+.group-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.group-title b{font-size:15px}
+.opt{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 10px;border-radius:10px;cursor:pointer}
+.opt:hover{background:var(--accent-soft)}
+.opt input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent)}
+.opt .t{font-weight:500}
+.opt .d{font-size:12.5px;color:var(--muted)}
+.rate{font-size:12px;font-family:var(--f-num);color:var(--ok);white-space:nowrap;padding-top:3px}
+.inline-in{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;color:var(--muted)}
+.inline-in input{width:58px;font:inherit;font-family:var(--f-num);padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+
+.grid45{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.pick{aspect-ratio:1;max-width:100%;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);
+  font-family:var(--f-num);font-size:13px;cursor:pointer;position:relative;padding:0}
+.pick.fix{background:var(--accent);border-color:var(--accent);color:#fff}
+.pick.ex{color:var(--muted);border-style:dashed;opacity:.55;text-decoration:line-through}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:1.5px solid var(--line)}
+.legend .lf{background:var(--accent);border-color:var(--accent)}
+.legend .le{border-style:dashed}
+.note .upd{margin-left:4px;padding:3px 10px;font-size:12.5px;color:var(--accent);border-color:var(--accent)}
+.note .upd[disabled]{opacity:.6;cursor:wait}
+.upd-msg{font-size:12.5px;color:var(--fg)}
+.companion{color:var(--accent);font-weight:500;flex-basis:100%;display:flex;flex-direction:column;gap:2px}
+.companion:empty{display:none}
+.together{border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.together .th{font-weight:700;color:var(--accent)}
+.together .tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.together .tr .no{font-family:var(--f-num);font-size:12.5px;min-width:9.5em;color:var(--muted)}
+.together .tr .balls{display:flex;gap:4px;flex-wrap:wrap}
+.together .ball.dim{opacity:.35}
+.together .list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.companion .num{font-weight:600}
+
+button.primary{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:12px;padding:13px 18px;background:var(--accent);color:#fff;cursor:pointer;width:100%}
+button.ghost{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:transparent;color:var(--fg);cursor:pointer}
+button:focus-visible,input:focus-visible,.opt:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+
+.results{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.set{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.set .idx{font-family:var(--f-num);color:var(--muted);font-size:13px}
+.set .balls{display:flex;gap:6px;flex-wrap:wrap}
+.set .meta{grid-column:2;font-size:12px;color:var(--muted);font-family:var(--f-num)}
+.set.example{opacity:.8}
+.anim-toggle{display:flex;gap:6px;align-items:center;justify-content:flex-end;font-size:12.5px;color:var(--muted);margin-top:6px;cursor:pointer}
+.anim-toggle input{accent-color:var(--accent)}
+.drum{position:relative;height:190px;margin-top:10px;border-radius:18px;overflow:hidden;perspective:600px;
+  background:radial-gradient(ellipse at 50% 35%,var(--accent-soft),var(--bg) 75%);border:1px solid var(--line)}
+.drum-glass{position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:999;
+  background:radial-gradient(ellipse at 30% 18%,rgba(255,255,255,.45),rgba(255,255,255,0) 40%);box-shadow:inset 0 -18px 30px rgba(0,0,0,.08)}
+.drum .ball{position:absolute;left:0;top:0;will-change:transform;box-shadow:0 6px 10px rgba(0,0,0,.18)}
+.set.reveal .ball{animation:drop .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes drop{0%{transform:translateY(-60px) rotate(-200deg) scale(.4);opacity:0}70%{opacity:1}100%{transform:none;opacity:1}}
+.set.reveal .meta{animation:fadein .3s ease-out both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.msg{font-size:13px;color:var(--warn);min-height:1em}
+.combo{display:flex;flex-direction:column;padding:0;overflow:hidden;height:640px}
+.combo-head{padding:20px 20px 12px;border-bottom:1px solid var(--line)}
+.combo-scroll{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 16px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.combo-scroll .group:first-of-type{border-top:0}
+footer{font-size:12.5px;color:var(--muted)}
+footer a{color:var(--accent)}
+
+.nextbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px}
+.nb-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.nb-pick{border-color:var(--accent);background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft)),var(--panel)}
+.nb-h{font-weight:700;font-size:14.5px}
+.nb-balls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nb-plus{color:var(--muted);font-weight:700;padding:0 2px}
+.nb-score{display:flex;flex-direction:column;align-items:center;gap:2px}
+.nb-score small{font-family:var(--f-num);font-size:11px;color:var(--muted)}
+.wx-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:4px}
+.wx-opt{cursor:default}
+.wx-opt select{max-width:100%}
+.follow-top{color:var(--accent)}
+.nb-cap{font-size:12.5px;color:var(--muted)}
+@media (max-width:820px){.nextbar{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.nb-card{padding:14px}.nb-balls{gap:4px}.nb-balls .ball.lg{width:33px;height:33px;font-size:13.5px}}
+@media (max-width:820px){.work{grid-template-columns:minmax(0,1fr)}.combo{height:70vh !important}}
+@media (max-width:560px){.trio{grid-template-columns:minmax(0,1fr)}.panel{padding:16px}.ball.lg{width:38px;height:38px;font-size:15px}}
+@media (prefers-reduced-motion:no-preference){.set.new{animation:pop .35s ease-out both}@keyframes pop{from{transform:translateY(4px);opacity:.3}to{transform:none;opacity:1}}}
+/* ---------- 모바일 최적화 ---------- */
+button,select,label,.pick{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.swipe-hint,.drawbar{display:none}
+@media (max-width:820px){
+  body{padding-block:16px 96px;font-size:15px}
+  .wrap{gap:16px}
+  .combo{height:auto !important}
+  .combo-scroll{overflow:visible}
+  .combo-head{padding:16px 16px 10px}
+  .combo-scroll{padding:4px 12px 12px}
+  .opt{padding:10px 6px}
+  .opt input[type=checkbox]{width:22px;height:22px}
+  input,select{font-size:16px !important}
+  .inline-in input{width:72px}
+  .swipe-hint{display:block;font-size:12px;color:var(--muted);margin-top:10px;text-align:center}
+  .chart-box{-webkit-overflow-scrolling:touch}
+  #chart{min-width:860px;height:auto;aspect-ratio:900/220}
+  .grid45{gap:5px}
+  .pick{font-size:14px}
+  .drawbar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);
+    padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .drawbar button{padding:14px}
+  #resultPanel{scroll-margin-top:12px}
+  .stats-head .seg{width:100%;display:flex}
+  .stats-head .seg button{flex:1;padding:8px 4px}
+}
+@media (max-width:400px){h1{font-size:28px}.set{padding:8px}.set .balls{gap:4px}.ball.lg{width:34px;height:34px;font-size:14px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">동행복권 로또 6/45 · 제1회 ~ 제<span id="lastNo">—</span>회 통계</div>
+    <h1>통계로 추출하는 로또 6/45</h1>
+    <p class="lead">역대 당첨번호 통계를 보고, 원하는 배합 조건을 체크해서 번호를 뽑습니다.</p>
+  </header>
+
+  <div class="note"><b>꼭 알아두세요.</b> 로또 추첨은 매번 독립적인 무작위(앞선 결과가 다음 결과에 영향을 주지 않음)라서, 통계로 뽑아도 1등 확률은 1/8,145,060로 똑같습니다. 재미로만 써 주세요. 데이터: 동행복권 통계 페이지, <span id="snapDate">—</span> 추첨분(제<span id="lastNo3">—</span>회)까지 반영. <button class="ghost upd" id="upd" type="button" hidden>최신 회차로 업데이트</button> <span id="updMsg" class="upd-msg" role="status" hidden></span></div>
+
+  <section class="panel" aria-labelledby="st-h">
+    <div class="stats-head">
+      <div>
+        <h2 id="st-h">번호별 출현 횟수</h2>
+        <div class="small muted">보너스 번호 제외 · 막대 위 숫자는 출현 횟수 · <span id="avgCap"></span></div>
+      </div>
+      <div class="seg" role="group" aria-label="분석 범위">
+        <button data-range="0" aria-pressed="true">전체</button>
+        <button data-range="100" aria-pressed="false">최근 100회</button>
+        <button data-range="50" aria-pressed="false">최근 50회</button>
+        <button data-range="20" aria-pressed="false">최근 20회</button>
+      </div>
+    </div>
+    <div class="swipe-hint">← 그래프를 옆으로 밀어서 보세요 →</div>
+    <div class="chart-box"><svg id="chart" role="img" aria-label="번호별 출현 횟수 막대 그래프"></svg></div>
+    <div class="trio">
+      <div><h3>많이 나온 번호</h3><div class="balls" id="hot"></div><div class="cap" id="hotCap"></div></div>
+      <div><h3>적게 나온 번호</h3><div class="balls" id="cold"></div><div class="cap" id="coldCap"></div></div>
+      <div><h3>오래 안 나온 번호</h3><div class="balls" id="due"></div><div class="cap">마지막 출현 후 지난 회차 수</div></div>
+    </div>
+  </section>
+
+  <section class="nextbar" aria-label="직전 회차와 이번 회차 통계 번호">
+    <div class="nb-card">
+      <div class="nb-h">직전 당첨번호 <span class="num muted" id="prevNo"></span></div>
+      <div class="nb-balls" id="prevBalls"></div>
+    </div>
+    <div class="nb-card nb-pick">
+      <div class="nb-h">통계상 이번 회차(제<span id="nextNo" class="num"></span>회)에 가장 많이 나올 번호</div>
+      <div class="nb-balls" id="nextBalls"></div>
+      <div class="nb-cap">점수 = 전체 출현 40% + 최근 20회 출현 30% + 직전 회차 번호와 함께 나온 횟수 30%, 상위 6개. 확률이 오르는 건 아니에요.</div>
+    </div>
+  </section>
+
+  <section class="work">
+    <div class="panel combo" id="combo">
+      <div class="combo-head">
+        <h2>배합 조건</h2>
+        <p class="small muted" style="margin:4px 0 0">원하는 것만 체크하세요. 초록 숫자는 <b>역대 1등 번호 중 그 조건에 맞았던 비율</b>입니다.</p>
+      </div>
+      <div class="combo-scroll" tabindex="0" aria-label="배합 조건 목록">
+
+      <div class="group">
+        <div class="group-title"><b>① 번호 고르는 방식</b><span class="small muted">여러 개 체크하면 섞어서 반영</span></div>
+        <label class="opt"><input type="checkbox" id="w-hot"><span><span class="t">많이 나온 번호 우대</span><br><span class="d">위 분석 범위에서 자주 나온 번호일수록 잘 뽑힘</span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-cold"><span><span class="t">적게 나온 번호 우대</span><br><span class="d">덜 나온 번호일수록 잘 뽑힘 ("이제 나올 차례" 방식)</span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-due"><span><span class="t">오래 안 나온 번호 우대</span><br><span class="d">마지막으로 나온 지 오래될수록 잘 뽑힘</span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-recent"><span><span class="t">최근 10회 흐름 우대</span><br><span class="d">최근 10회 안에 나온 번호일수록 잘 뽑힘</span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-follow"><span><span class="t">직전 당첨번호에 꼬리를 무는 번호 우대</span><br><span class="d">직전 회차 번호가 나왔던 회차의 <b>바로 다음 회</b>에 자주 나온 번호일수록 잘 뽑힘</span><br><span class="d follow-top" id="followTop"></span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-season"><span><span class="t">그 계절 많이 나왔던 번호 우대</span><br><span class="inline-in">계절 <select id="season"><option value="0">봄 (3·4·5월)</option><option value="1">여름 (6·7·8월)</option><option value="2">가을 (9·10·11월)</option><option value="3">겨울 (12·1·2월)</option></select></span><br><span class="d" id="seasonTop"></span></span><span></span></label>
+        <div class="opt wx-opt"><input type="checkbox" id="w-weather" aria-labelledby="wxT"><span><label for="w-weather" class="t" id="wxT">오늘과 날씨가 같았던 날 많이 나온 번호 우대</label><br>
+          <span class="wx-row">
+            <span class="inline-in">기온 <select id="wxTemp"><option value="0">영하</option><option value="1">0~9℃</option><option value="2">10~19℃</option><option value="3">20℃ 이상</option></select></span>
+            <span class="inline-in">날씨 <select id="wxSky"><option value="0">맑음·흐림</option><option value="1">비</option><option value="3">큰비 (30mm 이상)</option><option value="2">눈</option></select></span>
+            <span class="inline-in">바람 <select id="wxWind"><option value="-1">상관없음</option><option value="0">약함 (20km/h 미만)</option><option value="1">강풍·태풍급 (30km/h 이상)</option></select></span>
+          </span>
+          <span class="wx-row"><button class="ghost" id="wxToday" type="button">오늘 날씨 불러오기</button><span class="d" id="wxNote">서울 기준</span></span>
+          <span class="d" id="wxTop"></span></span><span></span></div>
+        <div class="small muted" style="padding-left:10px">아무것도 체크 안 하면 완전 무작위로 뽑습니다.</div>
+      </div>
+
+      <div class="group">
+        <div class="group-title"><b>② 조합 필터</b><span class="small muted">조건에 안 맞는 조합은 버리고 다시 뽑음</span></div>
+        <label class="opt"><input type="checkbox" id="f-oe"><span><span class="t">홀짝 균형</span><br><span class="d">홀수:짝수가 2:4 ~ 4:2 (한쪽으로 몰림 방지)</span></span><span class="rate" data-rate="oe"></span></label>
+        <label class="opt"><input type="checkbox" id="f-hl"><span><span class="t">고저 균형</span><br><span class="d">낮은 번호(1~22) : 높은 번호(23~45)가 2:4 ~ 4:2</span></span><span class="rate" data-rate="hl"></span></label>
+        <label class="opt"><input type="checkbox" id="f-sum"><span><span class="t">합계 범위</span><br><span class="inline-in">6개 합이 <input type="number" id="sumMin" value="100" min="21" max="255"> ~ <input type="number" id="sumMax" value="175" min="21" max="255"></span></span><span class="rate" data-rate="sum"></span></label>
+        <label class="opt"><input type="checkbox" id="f-run"><span><span class="t">연속번호 제한</span><br><span class="d">3개 이상 이어지는 번호(예: 7·8·9) 제외, 2연속은 허용</span></span><span class="rate" data-rate="run"></span></label>
+        <label class="opt"><input type="checkbox" id="f-dec"><span><span class="t">번호대 분산</span><br><span class="d">같은 번호대(1~10, 11~20 …)에 3개 이상 몰림 제외</span></span><span class="rate" data-rate="dec"></span></label>
+        <label class="opt"><input type="checkbox" id="f-end"><span><span class="t">끝수 분산</span><br><span class="d">끝자리가 같은 번호(예: 3·13·23) 3개 이상 제외</span></span><span class="rate" data-rate="end"></span></label>
+        <label class="opt"><input type="checkbox" id="f-ac"><span><span class="t">AC값 7 이상</span><br><span class="d">번호 사이 간격이 다양한 조합만 (AC값: 서로 다른 간격의 개수 − 5)</span></span><span class="rate" data-rate="ac"></span></label>
+        <label class="opt"><input type="checkbox" id="f-last"><span><span class="t">직전 회차 번호 1~2개 포함</span><br><span class="d">바로 전 회 당첨번호가 1~2개 섞이게</span></span><span class="rate" data-rate="last"></span></label>
+        <label class="opt"><input type="checkbox" id="f-dup"><span><span class="t">역대 1등 조합과 같은 번호 제외</span><br><span class="d">이미 1등으로 나온 6개 조합은 다시 안 뽑음</span></span><span></span></label>
+      </div>
+
+      <div class="group">
+        <div class="group-title"><b>③ 고정 · 제외 번호</b><button class="ghost" id="clearPick" type="button">초기화</button></div>
+        <div class="legend"><span><i class="lf"></i>한 번 누르면 고정(꼭 포함)</span><span><i class="le"></i>두 번 누르면 제외</span><span>세 번 누르면 해제</span><span id="companion" class="companion"></span></div>
+        <div id="together" class="together" hidden></div>
+        <div class="grid45" id="grid45"></div>
+        <div class="small muted" id="pickInfo">고정 0개 · 제외 0개</div>
+      </div>
+      </div>
+    </div>
+
+    <div class="panel" id="resultPanel">
+      <div class="row between">
+        <h2>추천 번호</h2>
+        <label class="small muted">세트 수
+          <select id="sets"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+        </label>
+      </div>
+      <div style="margin-top:12px"><button class="primary" id="go" type="button">번호 뽑기</button></div>
+      <label class="anim-toggle"><input type="checkbox" id="animOn" checked> 공 섞이는 효과</label>
+      <div class="drum" id="drum" hidden aria-hidden="true"><div class="drum-glass"></div></div>
+      <div class="msg" id="msg" role="status"></div>
+      <div class="results" id="results"></div>
+      <div class="row between" style="margin-top:12px">
+        <span class="small muted" id="resInfo"></span>
+        <button class="ghost" id="copy" type="button">번호 복사</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="drawbar"><button class="primary" id="go2" type="button">번호 뽑기</button></div>
+
+  <footer>출처: <a href="https://www.dhlottery.co.kr/lt645/stats" target="_blank" rel="noopener">동행복권 로또6/45 통계</a> · 제1회(2002.12.07) ~ 제<span id="lastNo2">—</span>회 당첨번호 스냅샷. 새 회차는 파일을 새로 받아 올리면 반영됩니다. 만 19세 미만은 복권을 살 수 없습니다.</footer>
+</div>
+
+<script>
+const RAW = "10 23 29 33 37 40 16|9 13 21 25 32 42 2|11 16 19 21 27 31 30|14 27 30 31 40 42 2|16 24 29 40 41 42 3|14 15 26 27 40 42 34|2 9 16 25 26 40 42|8 19 25 34 37 39 9|2 4 16 17 36 39 14|9 25 30 33 41 44 6|1 7 36 37 41 42 14|2 11 21 25 39 45 44|22 23 25 37 38 42 26|2 6 12 31 33 40 15|3 4 16 30 31 37 13|6 7 24 37 38 40 33|3 4 9 17 32 37 1|3 12 13 19 32 35 29|6 30 38 39 40 43 26|10 14 18 20 23 30 41|6 12 17 18 31 32 21|4 5 6 8 17 39 25|5 13 17 18 33 42 44|7 8 27 29 36 43 6|2 4 21 26 43 44 16|4 5 7 18 20 25 31|1 20 26 28 37 43 27|9 18 23 25 35 37 1|1 5 13 34 39 40 11|8 17 20 35 36 44 4|7 9 18 23 28 35 32|6 14 19 25 34 44 11|4 7 32 33 40 41 9|9 26 35 37 40 42 2|2 3 11 26 37 43 39|1 10 23 26 28 40 31|7 27 30 33 35 37 42|16 17 22 30 37 43 36|6 7 13 15 21 43 8|7 13 18 19 25 26 6|13 20 23 35 38 43 34|17 18 19 21 23 32 1|6 31 35 38 39 44 1|3 11 21 30 38 45 39|1 10 20 27 33 35 17|8 13 15 23 31 38 39|14 17 26 31 36 45 27|6 10 18 26 37 38 3|4 7 16 19 33 40 30|2 10 12 15 22 44 1|2 3 11 16 26 44 35|2 4 15 16 20 29 1|7 8 14 32 33 39 42|1 8 21 27 36 39 37|17 21 31 37 40 44 7|10 14 30 31 33 37 19|7 10 16 25 29 44 6|10 24 25 33 40 44 1|6 29 36 39 41 45 13|2 8 25 36 39 42 11|14 15 19 30 38 43 8|3 8 15 27 29 35 21|3 20 23 36 38 40 5|14 15 18 21 26 36 39|4 25 33 36 40 43 39|2 3 7 17 22 24 45|3 7 10 15 36 38 33|10 12 15 16 26 39 38|5 8 14 15 19 39 35|5 19 22 25 28 43 26|5 9 12 16 29 41 21|2 4 11 17 26 27 1|3 12 18 32 40 43 38|6 15 17 18 35 40 23|2 5 24 32 34 44 28|1 3 15 22 25 37 43|2 18 29 32 43 44 37|10 13 25 29 33 35 38|3 12 24 27 30 32 14|17 18 24 25 26 30 1|5 7 11 13 20 33 6|1 2 3 14 27 42 39|6 10 15 17 19 34 14|16 23 27 34 42 45 11|6 8 13 23 31 36 21|2 12 37 39 41 45 33|4 12 16 23 34 43 26|1 17 20 24 30 41 27|4 26 28 29 33 40 37|17 20 29 35 38 44 10|1 21 24 26 29 42 27|3 14 24 33 35 36 17|6 22 24 36 38 44 19|5 32 34 40 41 45 6|8 17 27 31 34 43 14|1 3 8 21 22 31 20|6 7 14 15 20 36 3|6 9 16 23 24 32 43|1 3 10 27 29 37 11|1 7 11 23 37 42 6|1 3 17 32 35 45 8|17 22 24 26 35 40 42|5 14 15 27 30 45 10|17 32 33 34 42 44 35|8 10 20 34 41 45 28|4 10 12 22 24 33 29|1 4 5 6 9 31 17|7 18 22 23 29 44 12|1 5 34 36 42 44 33|7 20 22 23 29 43 1|7 18 31 33 36 40 27|26 29 30 33 41 42 43|4 9 28 33 36 45 26|11 14 19 26 28 41 2|1 2 6 9 25 28 31|2 4 25 31 34 37 17|5 10 22 34 36 44 35|3 4 10 17 19 22 38|3 11 13 14 17 21 38|4 6 10 11 32 37 30|12 28 30 34 38 43 9|1 11 16 17 36 40 8|7 17 18 28 30 45 27|4 16 23 25 29 42 1|2 8 32 33 35 36 18|7 20 22 27 40 43 1|3 5 10 29 32 43 35|12 30 34 36 37 45 39|19 23 25 28 38 42 17|7 19 24 27 42 45 31|8 10 11 14 15 21 37|3 17 23 34 41 45 43|4 7 15 18 23 26 13|3 12 20 23 31 35 43|6 14 22 28 35 39 16|2 16 30 36 41 42 11|7 9 20 25 36 39 15|10 11 27 28 37 39 19|9 11 15 20 28 43 13|3 13 17 18 19 28 8|8 12 29 31 42 43 2|12 16 30 34 40 44 19|26 27 28 42 43 45 8|4 15 17 26 36 37 43|2 3 13 20 27 44 9|2 19 27 35 41 42 25|4 6 13 21 40 42 36|21 25 33 34 35 36 17|2 11 21 34 41 42 27|2 18 25 28 37 39 16|1 2 10 13 18 19 15|1 5 13 26 29 34 43|3 8 11 12 13 36 33|6 19 21 35 40 45 20|16 19 20 32 33 41 4|5 18 28 30 42 45 2|19 26 30 33 35 39 37|4 9 13 18 21 34 7|1 18 30 41 42 43 32|3 7 8 34 39 41 1|22 34 36 40 42 45 44|1 5 21 25 38 41 24|7 11 26 28 29 44 16|6 9 10 11 39 41 27|5 13 18 19 22 42 31|9 12 27 36 39 45 14|24 27 28 30 36 39 4|3 10 31 40 42 43 30|16 27 35 37 43 45 19|2 11 13 15 31 42 10|4 16 25 29 34 35 1|4 19 21 24 26 41 35|3 9 24 30 33 34 18|13 14 18 22 35 39 16|19 26 28 31 33 36 17|4 17 30 32 33 34 15|1 10 13 16 37 43 6|1 5 11 12 18 23 9|5 9 17 25 39 43 32|2 15 20 21 29 34 22|14 21 23 32 40 45 44|13 15 27 29 34 40 35|2 18 24 34 40 42 5|1 2 6 16 20 33 41|1 2 4 8 19 38 14|4 10 14 19 21 45 9|1 2 8 18 29 38 42|19 24 27 30 31 34 36|8 14 32 35 37 45 28|8 14 18 30 31 44 15|5 6 24 25 32 37 8|4 8 11 18 37 45 33|6 14 18 26 36 39 13|15 20 23 26 39 44 28|7 10 19 22 35 40 31|35 36 37 41 44 45 30|7 12 16 34 42 45 4|12 19 20 25 41 45 2|14 21 22 25 30 36 43|5 6 13 14 17 20 7|3 11 24 38 39 44 26|12 14 27 33 39 44 17|1 3 11 24 30 32 7|3 12 14 35 40 45 5|1 3 21 29 35 37 30|1 2 3 15 20 25 43|3 11 14 31 32 37 38|14 25 31 34 40 44 24|2 7 18 20 24 33 37|10 19 22 23 25 37 39|12 13 17 20 33 41 8|11 12 18 21 31 38 8|2 3 4 5 20 24 42|5 7 20 25 28 37 32|2 3 7 15 43 44 4|7 16 17 33 36 40 1|16 20 27 33 35 39 38|1 8 14 18 29 44 20|4 11 20 26 35 37 16|5 11 19 21 34 43 31|2 20 33 35 37 40 10|5 7 28 29 39 43 44|1 3 18 20 26 27 38|4 19 26 27 30 42 7|5 11 13 19 31 36 7|2 6 8 14 21 22 34|4 5 15 16 22 42 2|17 25 35 36 39 44 23|4 5 9 11 23 38 35|5 11 14 29 32 33 12|5 10 19 31 44 45 27|8 9 10 12 24 44 35|4 6 13 17 28 40 39|13 21 22 24 26 37 4|21 22 26 27 31 37 8|1 4 8 13 37 39 7|1 11 17 21 24 44 33|2 4 15 28 31 34 35|11 15 24 39 41 44 7|6 10 16 40 41 43 21|2 16 24 27 28 35 21|4 19 20 21 32 34 43|2 12 17 19 28 42 34|13 16 25 36 37 38 19|9 11 27 31 32 38 22|13 18 21 23 26 39 15|12 15 28 36 39 40 13|3 8 17 23 38 45 13|3 8 27 31 41 44 11|19 23 30 37 43 45 38|6 7 19 25 28 38 45|14 23 26 31 39 45 28|8 19 25 31 34 36 33|1 5 19 20 24 30 27|1 5 6 24 27 42 32|4 11 14 21 23 43 32|6 13 27 31 32 37 4|14 27 30 31 38 40 17|4 5 14 35 42 45 34|7 12 15 24 37 40 43|6 11 16 18 31 43 2|9 12 24 25 29 31 36|1 27 28 32 37 40 18|9 16 27 36 41 44 5|5 9 34 37 38 39 12|3 4 9 11 22 42 37|7 8 24 34 36 41 1|3 10 19 24 32 45 12|5 18 20 36 42 43 32|5 9 12 20 21 26 27|3 8 9 27 29 40 36|7 9 12 27 39 43 28|1 8 24 31 34 44 6|13 14 15 26 35 39 25|14 19 20 35 38 40 26|4 15 21 33 39 41 25|10 12 13 15 25 29 20|3 11 37 39 41 43 13|7 16 31 36 37 38 11|10 11 23 24 36 37 35|1 3 4 6 14 41 12|2 5 10 18 31 32 30|6 8 18 31 38 45 42|2 7 15 24 30 45 28|13 33 37 40 41 45 2|1 15 19 40 42 44 17|6 12 24 27 35 37 41|1 12 17 28 35 41 10|3 14 33 37 38 42 10|8 13 18 32 39 45 7|3 7 8 18 20 42 45|17 18 31 32 33 34 10|1 9 17 21 29 33 24|6 10 17 30 37 38 40|1 4 12 16 18 38 8|3 8 15 27 30 45 44|6 11 19 20 28 32 34|5 9 27 29 37 40 19|1 3 20 25 36 45 24|7 9 10 12 26 38 39|7 11 13 33 37 43 26|13 19 20 32 38 42 4|2 14 17 30 38 45 43|4 10 16 26 33 41 38|7 8 18 21 23 39 9|4 18 23 30 34 41 19|5 15 21 23 25 45 12|14 15 17 19 37 45 40|1 2 5 11 18 36 22|1 5 19 28 34 41 16|4 12 24 27 28 32 10|2 3 5 6 12 20 25|9 17 34 35 43 45 2|15 17 19 34 38 41 2|1 13 33 35 43 45 23|10 11 21 27 31 39 43|3 10 11 22 36 39 8|2 17 19 20 34 45 21|5 8 22 28 33 42 37|16 19 23 25 41 45 3|12 18 20 21 25 34 42|9 18 29 32 38 43 20|10 14 15 32 36 42 3|2 4 21 25 33 36 17|7 17 20 32 44 45 33|16 23 25 33 36 39 40|6 12 13 17 32 44 24|1 6 9 16 17 28 24|9 17 19 30 35 42 4|3 4 16 17 19 20 23|4 9 14 26 31 44 39|16 17 34 36 42 45 3|5 14 27 30 39 43 35|13 15 21 29 39 43 33|5 9 16 23 26 45 21|3 5 20 34 35 44 16|1 5 14 18 32 37 4|2 13 34 38 42 45 16|6 8 14 21 30 37 45|18 24 26 29 34 38 32|1 8 19 34 39 43 41|1 13 14 33 34 43 25|1 10 17 29 31 43 15|1 2 15 28 34 45 38|15 20 23 29 39 42 2|5 13 14 22 44 45 33|3 8 13 27 32 42 10|3 14 17 20 24 31 34|5 13 14 20 24 25 36|1 8 18 24 29 33 35|5 25 27 29 34 36 33|5 16 17 20 26 41 24|11 16 19 22 29 36 26|14 19 36 43 44 45 1|5 8 29 30 35 44 38|2 8 14 25 29 45 24|10 14 18 21 36 37 5|1 9 10 12 21 40 37|1 10 19 20 24 40 23|4 16 23 25 35 40 27|5 10 16 24 27 35 33|2 3 22 27 30 40 29|11 12 14 21 32 38 6|2 5 7 14 16 40 4|5 15 21 25 26 30 31|5 12 19 26 27 44 38|3 22 25 29 32 44 19|11 21 24 30 39 45 26|17 20 35 36 41 43 21|16 18 24 42 44 45 17|7 9 15 26 27 42 18|8 11 14 16 18 21 13|15 26 37 42 43 45 9|11 13 15 17 25 34 26|4 8 19 25 27 45 7|1 11 13 24 28 40 7|6 22 29 37 43 45 23|5 22 29 31 34 39 43|6 10 22 31 35 40 19|1 2 8 17 26 37 27|1 5 10 12 16 20 11|10 15 22 24 27 42 19|4 15 28 33 37 40 25|11 22 24 32 36 38 7|7 12 19 21 29 32 9|4 7 10 19 31 40 26|1 26 31 34 40 43 20|1 8 9 17 29 32 45|7 16 18 20 23 26 3|16 17 28 37 39 40 15|10 11 18 22 28 39 30|1 3 7 8 24 42 43|9 16 28 40 41 43 21|1 13 20 22 25 28 15|11 15 20 26 31 35 7|18 20 31 34 40 45 30|12 13 17 22 25 33 8|10 15 20 23 42 44 7|1 2 9 17 19 42 20|9 21 27 34 41 43 2|6 12 18 31 38 43 9|5 9 15 19 22 36 32|10 14 22 24 28 37 26|5 20 21 24 33 40 36|1 2 10 25 26 44 4|7 12 21 24 27 36 45|6 7 13 16 24 25 1|9 20 21 22 30 37 16|6 9 21 31 32 40 38|1 3 18 32 40 41 16|11 14 22 35 37 39 5|4 7 39 41 42 45 40|2 9 15 23 34 40 3|2 14 15 22 23 44 43|7 17 20 26 30 40 24|5 6 8 11 22 26 44|4 5 14 20 22 43 44|11 13 15 26 28 34 31|2 11 13 14 28 30 7|4 9 10 29 31 34 27|6 11 26 27 28 44 30|8 15 19 21 34 44 12|1 17 27 28 29 40 5|10 11 26 31 34 44 30|8 10 14 27 33 38 3|4 17 18 27 39 43 19|6 7 15 24 28 30 21|12 16 19 22 37 40 8|3 23 28 34 39 42 16|1 3 16 18 30 34 44|18 22 25 31 38 45 6|2 3 5 11 27 39 33|19 23 29 33 35 43 27|3 13 20 24 33 37 35|8 16 26 30 38 45 42|9 14 20 22 33 34 28|11 16 29 38 41 44 21|6 12 20 26 29 38 45|17 20 30 31 37 40 25|10 22 28 34 36 44 2|1 23 28 30 34 35 9|25 27 29 36 38 40 41|4 6 10 19 20 44 14|11 13 23 35 43 45 17|13 20 21 30 39 45 32|1 11 12 14 26 35 6|2 7 8 9 17 33 34|3 7 13 27 40 41 36|3 10 20 26 35 43 36|6 14 19 21 23 31 13|12 15 20 24 30 38 29|8 10 18 30 32 34 27|12 24 33 38 40 42 30|13 25 27 34 38 41 10|4 19 20 26 30 35 24|1 7 12 18 23 27 44|8 10 18 23 27 40 33|4 9 10 32 36 40 18|4 6 10 14 25 40 12|8 11 28 30 43 45 41|11 18 26 31 37 40 43|3 20 24 32 37 45 4|23 29 31 33 34 44 40|6 12 15 34 42 44 4|1 8 11 13 22 38 31|4 10 13 23 32 44 20|2 12 14 17 24 40 39|8 13 15 28 37 43 17|4 21 22 34 37 38 33|10 16 20 39 41 42 27|6 13 29 37 39 41 43|16 25 26 31 36 43 44|8 13 20 22 23 36 34|4 13 18 31 33 45 43|1 9 14 16 21 29 3|9 12 13 15 37 38 27|14 25 29 32 33 45 37|18 29 30 37 39 43 8|8 23 25 27 35 44 24|3 5 10 17 30 31 16|3 4 23 29 40 41 20|1 10 16 24 25 35 43|12 15 19 22 28 34 5|1 3 27 28 32 45 11|17 22 26 27 36 39 20|1 2 23 25 38 40 43|4 8 25 27 37 41 21|2 8 17 30 31 38 25|2 4 8 15 20 27 11|2 7 26 29 40 43 42|8 17 35 36 39 42 4|22 27 31 35 37 40 42|20 22 26 33 36 37 25|5 7 8 15 30 43 22|4 13 22 27 34 44 6|4 13 20 29 36 41 39|19 20 23 24 43 44 13|13 14 24 32 39 41 3|5 20 23 27 35 40 43|3 4 12 20 24 34 41|1 4 10 17 31 42 2|6 22 28 32 34 40 26|1 5 27 30 34 36 40|6 14 22 26 43 44 31|7 20 22 25 38 40 44|6 9 11 22 24 30 31|12 13 32 33 40 41 4|5 27 31 34 35 43 37|12 25 29 35 42 43 24|12 29 32 33 39 40 42|3 7 14 23 26 42 24|4 5 9 13 26 27 1|5 8 21 23 27 33 12|1 15 20 26 35 42 9|2 11 12 15 23 37 8|2 8 23 41 43 44 30|1 9 12 28 36 41 10|14 23 30 32 34 38 6|6 8 13 16 30 43 3|4 22 27 28 38 40 1|3 7 18 29 32 36 19|4 5 13 14 37 41 11|1 4 37 38 40 45 7|10 11 29 38 41 45 21|11 23 26 29 39 44 22|7 14 17 20 35 39 31|1 12 22 32 33 42 38|5 17 25 31 39 40 10|18 20 24 27 31 42 39|16 23 27 29 33 41 22|1 5 9 21 27 35 45|16 17 23 24 29 44 3|9 14 15 17 31 33 23|10 24 26 29 37 38 32|11 12 14 15 18 39 34|7 8 18 32 37 43 12|12 23 26 30 36 43 11|6 10 18 31 32 34 11|3 19 22 31 42 43 26|3 12 13 15 34 36 14|8 13 26 28 32 34 43|5 6 19 26 41 45 34|13 18 26 31 34 44 12|5 17 21 25 36 44 10|4 24 25 27 34 35 2|8 17 20 27 37 43 6|6 7 15 22 34 39 28|1 12 13 21 32 45 14|29 31 35 38 40 44 17|1 7 14 20 34 37 41|3 6 20 24 27 44 25|1 10 20 32 35 40 43|2 7 17 28 29 39 37|13 14 17 32 41 42 6|11 17 21 24 26 36 12|12 20 23 28 30 44 43|4 20 26 28 35 40 31|12 15 19 26 40 43 29|11 12 25 32 44 45 23|1 4 20 23 29 45 28|5 7 18 37 42 45 20|4 11 13 17 20 31 33|5 10 16 17 31 32 21|14 19 25 26 27 34 2|4 10 18 27 40 45 38|4 5 6 25 26 43 41|1 10 15 16 32 41 28|1 3 17 20 31 44 40|3 6 13 23 24 35 1|1 12 26 27 29 33 42|11 18 21 26 38 43 29|3 13 18 33 37 45 1|2 4 20 34 35 43 14|14 15 16 19 25 43 2|2 8 20 30 33 34 6|10 11 15 25 35 41 13|16 17 22 31 34 37 33|5 12 14 32 34 42 16|5 7 20 22 37 42 39|5 7 9 11 32 35 33|3 5 14 20 42 44 33|2 12 14 33 40 41 25|8 17 27 33 40 44 24|7 18 30 39 40 41 36|6 7 10 16 38 41 4|2 7 12 15 21 34 5|14 21 29 31 32 37 17|2 8 15 22 25 41 30|6 8 28 33 38 39 22|20 30 36 38 41 45 23|8 13 14 30 38 39 5|2 5 6 13 28 44 43|9 10 13 24 33 38 28|2 8 13 25 28 37 3|8 24 28 35 38 40 5|3 4 12 14 25 43 17|8 10 23 24 35 43 37|4 12 24 33 38 45 22|5 12 17 29 34 35 27|5 11 14 27 29 36 44|2 16 19 31 34 35 37|13 14 22 27 30 38 2|2 19 25 26 27 43 28|2 6 18 21 33 34 30|1 2 7 9 10 38 42|1 5 6 14 20 39 22|8 14 23 36 38 39 13|4 8 18 19 39 44 41|4 8 27 34 39 40 13|14 18 20 23 28 36 33|2 22 27 33 36 37 14|6 9 18 19 25 33 40|7 8 11 16 41 44 35|8 21 25 39 40 44 18|10 17 18 19 23 27 35|5 13 18 23 40 45 3|4 5 11 12 24 27 28|8 16 25 30 42 43 15|6 8 13 30 35 40 21|2 16 17 32 39 45 40|1 2 6 16 19 42 9|9 15 16 21 28 34 24|7 13 30 39 41 45 25|1 7 19 26 27 35 16|3 6 7 20 21 39 13|13 14 26 33 40 43 15|2 9 22 25 31 45 12|1 7 12 15 23 42 11|19 28 31 38 43 44 1|8 17 21 24 27 31 15|1 2 4 23 31 34 8|15 18 21 32 35 44 6|9 12 19 20 39 41 13|4 10 11 12 20 27 38|11 13 25 26 29 33 32|6 7 15 16 20 31 26|3 16 22 37 38 44 23|7 18 22 24 31 34 6|6 15 22 23 25 32 40|14 15 18 21 26 35 23|11 18 21 36 37 43 12|8 17 18 24 39 45 32|15 24 31 32 33 40 13|5 13 17 23 28 36 8|1 4 16 26 40 41 31|2 9 24 41 43 45 30|5 16 21 23 24 30 29|13 19 28 37 38 43 4|3 21 22 33 41 42 20|3 4 7 11 31 41 35|11 12 16 26 29 44 18|3 13 15 40 41 44 20|5 6 26 27 38 39 1|16 21 26 31 36 43 6|7 37 38 39 40 44 18|3 7 14 16 31 40 39|10 14 19 39 40 43 23|8 19 25 28 32 36 37|7 18 19 27 29 42 45|4 9 23 33 39 44 14|2 3 12 20 27 38 40|5 6 9 11 15 37 26|3 5 8 19 38 42 20|10 20 33 36 41 44 5|5 6 11 17 38 44 13|2 4 6 11 17 28 16|15 17 25 37 42 43 13|12 14 15 24 27 32 3|7 8 20 29 33 38 9|11 18 26 27 40 41 25|7 9 10 13 31 35 24|8 21 28 31 36 45 43|7 10 17 29 33 44 5|9 10 14 25 27 31 11|1 8 11 15 18 45 7|1 8 17 34 39 45 27|12 15 24 36 41 44 42|4 5 6 12 25 37 45|3 5 7 14 26 34 35|4 10 19 29 32 42 30|21 24 27 29 43 44 7|17 23 27 35 38 43 2|6 13 20 27 28 40 15|1 11 15 17 25 39 40|6 7 12 28 38 40 18|7 12 15 24 25 43 13|1 8 10 13 28 42 45|5 15 22 23 34 35 2|7 17 19 30 36 38 34|24 25 33 34 38 39 43|15 27 33 35 43 45 16|3 11 14 15 32 36 44|1 6 11 28 34 42 30|7 15 20 25 33 43 12|4 18 26 33 34 38 14|1 7 16 18 34 38 21|2 5 8 11 33 39 31|3 11 13 21 33 37 18|4 5 8 16 21 29 3|11 23 28 29 30 44 13|3 10 14 16 36 38 35|3 13 16 24 26 29 9|10 28 31 33 41 44 21|1 4 8 23 33 42 45|1 6 17 22 28 45 23|3 4 6 10 28 30 37|2 12 19 24 39 44 35|2 10 16 19 34 45 1|10 18 30 36 39 44 32|3 4 9 24 25 33 10|11 15 24 35 37 45 42|17 20 30 31 33 45 19|2 5 15 18 19 23 44|1 7 22 33 37 40 20|2 7 27 33 41 44 10|2 6 13 16 29 30 21|2 11 19 25 28 32 44|4 11 20 23 32 39 40|4 8 13 19 20 43 26|1 12 29 34 36 37 41|1 28 35 41 43 44 31|12 14 21 30 39 43 45|20 30 33 35 36 44 22|2 8 33 35 37 41 14|6 7 19 21 41 43 38|1 11 21 23 34 44 24|7 8 10 19 21 31 20|3 6 10 30 34 37 36|11 17 21 26 36 45 16|4 10 14 15 18 22 39|2 7 13 25 42 45 39|2 4 5 17 27 32 43|11 24 32 33 35 40 13|6 16 37 38 41 45 18|5 10 13 27 37 41 4|2 11 17 18 21 27 6|13 15 18 24 27 41 11|23 27 28 38 42 43 36|7 22 29 33 34 35 30|4 8 9 16 17 19 31|5 21 27 34 44 45 16|8 10 13 36 37 40 6|15 19 21 34 41 44 10|10 15 18 21 34 41 43|1 2 3 9 12 23 10|3 12 33 36 42 45 25|7 9 12 14 23 28 17|3 10 13 22 31 32 29|12 14 24 26 34 45 41|1 2 15 19 24 36 12|3 4 16 20 28 44 17|4 16 20 33 40 43 7|2 17 19 24 37 41 3|2 8 17 24 29 31 32|13 14 26 28 30 36 37|10 14 16 18 27 28 4|6 7 11 17 33 44 1|5 9 12 30 39 43 24|9 33 36 40 42 43 32|10 22 27 31 42 43 12|4 7 11 24 42 45 30|1 3 12 21 26 41 16|3 8 16 32 34 43 10|7 22 24 31 34 36 15|1 3 8 12 42 43 33|9 30 34 35 39 41 21|5 15 20 31 34 42 22|7 27 29 30 38 44 4|5 7 11 16 41 45 4|1 9 12 23 39 43 34|6 10 17 18 21 29 30|5 6 11 14 21 41 32|8 12 19 21 31 35 44|12 15 18 28 34 42 9|11 12 29 33 38 42 17|8 9 18 21 28 40 20|6 12 17 21 34 37 18|6 21 35 36 37 41 11|6 12 19 24 34 41 4|15 17 19 21 27 45 16|11 16 18 19 24 39 43|6 18 31 34 38 45 20|14 15 16 17 38 45 36|3 10 23 24 31 39 22|4 6 15 25 26 33 40|12 15 16 20 24 30 38|5 6 13 16 27 28 9|2 10 11 19 35 39 29|2 6 7 12 19 45 38|3 8 19 27 30 41 12|2 10 12 31 33 42 32|2 7 19 25 29 36 16|10 15 21 35 38 43 31|6 7 18 19 30 38 13|3 10 13 26 34 38 36|1 21 26 36 40 41 5|5 22 31 32 39 45 36|2 10 14 22 32 36 41|12 17 23 34 42 45 33|1 4 10 12 28 45 26|17 25 28 37 43 44 2|10 11 12 18 24 42 27|5 9 14 26 30 43 2|1 10 13 26 32 36 9|3 12 13 18 31 32 42|14 20 23 31 37 38 27|6 10 18 25 34 35 33|15 21 31 32 41 43 24|6 11 15 17 23 40 39|5 10 13 21 39 43 11|8 11 19 21 36 45 25|1 3 12 14 16 43 10|11 30 34 35 42 44 27|2 21 28 38 42 45 30|17 21 25 26 27 36 4|12 18 19 29 31 39 7|3 9 12 13 25 43 34|14 15 25 28 29 30 3|16 25 33 38 40 45 15|10 21 22 30 35 42 6|1 12 13 24 29 44 16|9 18 20 24 27 36 12|12 18 24 26 39 40 15|7 9 24 29 34 38 26|8 15 21 31 33 38 42|13 16 24 25 33 36 42|5 11 12 29 33 44 14|4 7 13 29 31 39 18|4 5 31 35 43 45 29|5 6 16 18 37 38 17|3 10 16 19 31 39 9|13 14 19 26 40 43 30|12 18 30 39 41 42 19|6 8 18 35 42 43 3|9 10 13 28 38 45 35|1 9 11 14 26 28 19|2 25 28 30 33 45 6|9 14 17 33 36 38 20|3 9 11 12 13 19 35|2 4 11 28 29 43 27|5 11 14 30 33 38 24|14 26 32 36 39 42 38|19 21 30 33 34 42 4|7 8 13 15 33 45 18|1 16 29 33 40 45 6|5 18 30 41 43 45 13|12 16 26 28 30 42 22|1 2 16 22 38 39 34|5 13 17 29 34 39 3|16 20 24 28 36 39 5|14 18 22 26 31 44 40|11 17 28 30 33 35 9|2 8 23 26 27 44 13|20 25 31 32 36 43 3|8 15 17 19 43 44 7|10 24 40 41 43 44 17|6 10 16 28 34 38 43|9 13 32 38 39 43 23|8 22 35 38 39 41 24|4 8 18 25 27 32 42|11 17 19 21 22 25 24|10 34 38 40 42 43 32|16 21 28 35 39 43 12|3 7 10 13 25 36 32|3 15 22 32 33 45 2|9 15 29 34 37 39 12|14 17 19 22 24 40 41|12 17 28 41 43 44 25|2 6 20 27 37 39 4|21 25 30 32 40 42 31|2 6 12 26 30 34 38|2 4 30 32 33 43 29|3 5 12 13 33 39 38|1 15 19 23 28 42 32|19 22 30 34 39 44 36|5 16 21 26 34 42 24|5 17 18 22 23 43 12|2 6 11 16 25 31 3|1 4 10 14 15 35 20|7 17 19 23 24 45 38|4 18 20 26 27 32 9|18 34 39 43 44 45 23|9 18 32 33 37 44 22|4 14 23 28 37 45 17|1 3 24 27 39 45 31|19 23 28 37 42 45 2|8 14 17 27 36 45 10|3 7 12 31 34 38 32|3 13 29 38 39 42 26|1 4 14 18 29 37 6|9 13 28 31 39 41 19|4 9 17 18 26 42 36|1 15 17 23 25 41 10|19 32 37 40 41 43 45|16 26 31 38 39 41 23|5 12 25 26 38 45 23|6 7 12 22 26 36 29|18 21 28 35 37 42 17|8 19 20 21 33 39 37|7 13 16 18 35 38 14|5 18 20 23 30 34 21|7 19 23 24 36 39 30|2 15 16 21 22 28 45|2 6 8 26 43 45 11|3 4 16 27 38 40 20|2 5 14 28 31 32 20|21 27 29 38 40 44 37|3 16 21 22 23 44 30|7 24 29 30 34 35 33|1 11 17 27 35 39 31|4 5 12 14 32 42 35|5 8 18 21 22 38 10|6 14 16 21 27 37 40|16 19 24 33 42 44 27|2 6 11 13 22 37 14|6 21 22 32 35 36 17|1 3 23 24 27 43 34|7 11 12 31 33 38 5|9 14 17 18 42 44 35|2 3 26 33 34 43 29|5 7 12 22 28 41 1|2 6 13 17 27 43 36|3 17 18 23 36 41 26|3 11 34 42 43 44 13|13 24 32 34 39 42 4|10 16 18 20 25 31 6|4 15 22 38 41 43 26|3 4 10 20 28 44 30|7 9 12 15 19 23 4|8 21 25 38 39 44 28|14 15 23 25 35 43 32|1 6 15 36 37 38 5|23 27 29 31 36 45 37|1 3 30 33 36 39 12|4 10 20 32 38 44 18|7 11 13 17 18 29 43|2 10 13 22 29 40 26|4 8 10 16 31 36 9|4 11 28 39 42 45 6|3 15 20 22 24 41 11|12 14 25 27 39 40 35|10 12 18 35 42 43 39|1 8 13 36 44 45 39|2 13 16 19 32 33 42|9 10 15 30 33 37 26|9 18 19 30 34 40 20|3 8 17 20 27 35 26|13 18 30 31 38 41 5|14 21 35 36 40 44 30|3 4 15 22 28 40 10|2 12 30 31 39 43 38|4 12 22 24 33 41 38|7 9 22 27 37 42 34|1 9 26 28 30 41 32|4 9 23 26 29 33 8|10 11 20 21 25 41 40|4 15 24 35 36 40 1|2 9 10 16 35 37 1|1 14 15 24 40 41 35|2 18 24 30 32 45 14|11 20 29 31 33 42 43|1 18 28 31 34 43 40|6 12 19 23 34 42 35|6 21 36 38 39 43 30|2 13 25 28 29 36 34|1 21 25 29 34 37 36|1 6 13 37 38 40 9|2 5 12 14 24 39 33|3 9 10 29 40 45 7|9 11 16 21 28 36 5|2 6 17 18 21 26 7|3 6 17 23 37 39 26|22 26 31 37 41 42 24|1 2 11 16 39 44 32|7 8 9 17 22 24 5|4 12 14 25 35 37 2|2 9 10 14 22 44 16|1 7 15 32 34 42 8|7 11 16 21 27 33 24|3 13 16 23 24 35 14|27 36 37 41 43 45 32|5 7 13 20 21 44 33|13 23 26 31 35 43 15|3 10 23 35 36 37 18|17 21 23 30 34 44 19|7 10 16 28 41 42 40|2 4 15 23 29 38 7|2 13 20 30 31 41 27|17 18 21 27 29 33 26|2 4 25 26 36 37 28|13 18 25 31 33 44 38|12 20 26 33 44 45 24|6 14 16 18 24 42 44|1 3 8 24 27 35 28|1 4 13 29 38 39 7|6 11 15 24 32 39 28|4 7 14 16 24 44 20|13 17 18 20 42 45 41|1 3 9 14 18 28 34|2 8 19 22 32 42 39|6 10 12 14 20 42 15|17 25 33 35 38 45 15|1 4 29 39 43 45 31|7 15 30 37 39 44 18|8 13 18 24 27 29 17|8 11 15 16 17 37 36|8 11 16 19 21 25 40|9 11 30 31 41 44 33|15 23 29 34 40 44 20|9 12 15 25 34 36 3|1 9 12 26 35 38 42|5 11 18 20 35 45 3|21 22 26 34 36 41 32|3 11 14 18 26 27 21|14 23 31 33 37 40 44|15 26 28 34 41 42 44|12 18 22 23 30 34 32|3 19 21 25 37 45 35|1 4 13 17 34 39 6|12 27 29 38 41 45 6|12 15 17 24 29 45 16|5 6 11 29 42 45 28|10 14 16 18 29 35 25|9 18 20 22 38 44 10|8 9 20 25 29 33 7|5 12 13 31 32 41 34|14 16 27 35 39 45 5|5 7 12 13 18 35 23|12 30 32 37 39 41 24|2 5 11 17 24 29 9|6 7 22 32 35 36 19|1 6 12 19 36 42 28|3 11 15 20 35 44 10|26 31 32 33 38 40 11|9 14 34 35 41 42 2|2 5 22 32 34 45 39|2 14 15 22 27 33 31|7 16 24 27 37 44 2|2 3 6 19 36 39 26|8 16 26 29 31 36 11|6 7 9 11 17 18 45|5 14 15 23 34 43 4|3 5 12 22 26 31 19|12 17 20 26 28 36 4|6 14 15 19 21 41 37|7 16 25 29 35 36 28|2 20 33 40 42 44 32|6 12 17 21 32 39 30|3 5 13 20 21 37 17|6 12 31 35 38 43 17|21 26 30 32 33 35 44|5 17 26 27 35 38 1|22 26 29 30 34 45 15|14 19 27 28 30 45 33|4 7 12 14 22 33 31|13 20 24 32 36 45 29|8 13 19 27 40 45 12|11 23 25 30 32 40 42|7 10 22 25 34 40 27|3 10 24 33 38 45 36|4 24 27 35 37 45 15|20 31 32 40 41 45 12|3 6 22 23 24 38 30|3 6 9 18 22 35 14|3 18 19 23 32 45 24|6 11 16 19 21 32 45|7 10 19 23 28 33 18|4 7 19 26 33 35 3|1 10 18 22 28 31 44|3 6 14 22 30 41 36|1 2 11 21 30 35 39|16 18 20 23 32 43 27|6 18 28 30 32 38 15|1 6 20 27 28 41 15|1 23 24 35 44 45 10|3 7 9 33 36 37 10|4 8 17 30 40 43 34|6 10 11 14 36 38 43|4 8 18 24 37 45 6|13 16 23 31 36 44 38|1 9 16 23 24 38 17|21 26 27 32 34 42 31|3 7 14 15 22 38 17|8 12 13 29 33 42 5|4 7 17 18 38 44 36|11 16 25 27 35 36 37|13 14 18 21 34 44 16|11 21 22 30 39 44 31|4 18 31 37 42 43 40|12 19 21 29 40 45 1|6 20 23 24 28 30 44|7 18 19 26 33 45 37|10 17 22 30 35 43 44|6 7 15 22 26 40 41|8 14 28 29 34 40 12|1 12 16 19 23 43 34|14 33 34 35 37 40 4|12 16 21 24 41 43 15|3 20 28 38 40 43 4|17 26 29 30 31 43 12|6 7 13 28 36 42 41|13 14 22 26 37 38 20|10 12 29 31 40 44 2|1 7 21 30 35 38 2|6 16 34 37 39 40 11|1 3 4 29 42 45 36|6 14 30 31 40 41 29|7 19 26 37 39 44 27|10 12 13 19 33 40 2|3 7 11 20 22 41 24|3 13 30 33 43 45 4|16 20 26 36 42 44 24|11 13 20 21 32 44 8|10 16 19 32 33 38 3|7 12 23 32 34 36 8|15 16 17 25 30 31 32|3 4 9 30 33 36 7|11 13 14 15 16 45 3|1 9 12 13 20 45 3|2 19 26 31 38 41 34|6 24 31 32 38 44 8|3 6 21 30 34 35 22|13 19 21 24 34 35 26|3 8 17 30 33 34 28|6 14 25 33 40 44 30|4 5 9 11 37 40 7|10 15 24 30 31 37 32|1 5 8 16 28 33 45|5 10 11 17 28 34 22|15 19 21 25 27 28 40|1 2 6 14 27 38 33|6 7 19 28 34 41 5|13 14 20 28 29 34 23|3 7 9 13 19 24 23|1 6 13 19 21 33 4|21 33 35 38 42 44 1|4 9 12 15 33 45 26|14 16 19 20 29 34 35|5 12 15 30 37 40 18|7 10 22 29 31 38 15|7 11 12 21 26 35 20|2 8 28 30 37 41 22|10 16 17 27 28 36 6|3 4 12 15 26 34 6|2 11 31 33 37 44 32|6 11 17 19 40 43 28|7 11 24 26 27 37 32|3 6 13 15 16 22 32|8 15 19 21 32 36 38|8 9 18 35 39 45 25|2 3 9 15 27 29 8|30 31 32 35 36 37 5|1 9 10 13 35 44 5|4 8 22 26 32 38 27|10 16 19 27 37 38 13|30 31 34 39 41 45 7|5 7 12 20 25 26 28|21 25 27 32 37 38 20|3 9 27 28 38 39 7|7 13 18 36 39 45 19|2 12 20 24 34 42 37|20 21 22 25 28 29 6|2 13 15 16 33 43 4|17 18 23 25 38 39 22|6 7 27 29 38 45 17|14 23 25 27 29 42 16|8 23 31 35 39 40 24|9 21 24 30 33 37 29|5 12 24 26 39 42 20|3 13 28 34 38 42 25|3 6 7 11 12 17 19|7 9 24 40 42 44 45|1 5 18 20 30 35 3|8 11 14 17 36 39 22|3 4 6 8 32 42 31|7 9 11 21 30 35 29|3 7 15 16 19 43 21|5 6 11 27 43 44 17|3 16 18 24 40 44 21|6 12 18 37 40 41 3|8 10 14 20 33 41 28|1 13 21 25 28 31 22|4 15 17 23 27 36 31|14 16 23 25 31 37 42|6 17 22 28 29 32 38|2 8 13 16 23 28 35|5 13 26 29 37 40 42|3 4 12 19 22 27 9|9 19 29 35 37 38 31|7 9 19 23 26 45 33|1 4 11 12 20 41 2|10 16 23 36 39 40 11|6 9 16 19 24 28 17|3 13 15 24 33 37 2|3 15 27 33 34 36 37|8 12 15 29 40 45 14|1 5 7 26 28 43 30|26 30 33 38 39 41 21|16 24 25 30 31 32 7|1 2 4 16 20 32 45|7 9 24 27 35 36 37|5 12 21 33 37 40 7|3 6 18 29 35 39 24|8 16 28 30 31 44 27|1 4 16 23 31 41 2|1 3 17 26 27 42 23|10 22 24 27 38 45 11|6 27 30 36 38 42 25|2 17 20 35 37 39 24|1 7 9 17 27 38 31|23 26 27 35 38 40 10|5 8 25 31 41 44 45|5 11 25 27 36 38 2|10 15 19 27 30 33 14|13 15 19 21 44 45 39|3 10 14 15 23 24 25|8 10 15 20 29 31 41|3 28 31 32 42 45 25|1 2 15 28 39 45 31|2 22 25 28 34 43 16|6 13 18 28 30 36 9|4 11 17 22 32 41 34|16 18 20 32 33 39 26|9 18 21 27 44 45 28|8 9 19 25 41 42 33|4 6 13 17 26 28 41|1 14 16 34 41 44 13|24 29 30 31 35 44 1|12 13 29 34 37 42 16|3 8 9 22 28 42 45|4 13 14 18 31 38 15|12 15 19 22 24 36 3|2 7 20 25 37 40 29|1 15 19 31 35 43 27|6 7 11 15 39 43 20|12 18 21 29 34 38 10|10 20 23 34 37 40 36|2 13 18 32 38 42 22|11 13 22 32 33 36 8|11 13 19 20 31 44 27|7 13 16 23 24 43 9|2 4 10 16 31 41 9|9 18 24 38 43 44 35|1 13 18 26 34 38 25|4 5 25 28 32 42 12|16 22 23 24 27 28 6|8 14 21 22 42 45 24|16 18 27 36 38 42 22|2 11 16 25 34 35 14|1 5 18 23 27 28 8|14 18 19 29 40 45 1|9 19 23 28 33 44 43";
+let DRAWS = RAW.split("|").map(s => s.split(" ").map(Number)); // [n1..n6, bonus], index 0 = 제1회
+let N, MAIN, PAST, GAP, PAIR, FOLLOW, TAIL;
+const seasonOf = i => { const m = new Date(Date.UTC(2002, 11, 7 + 7 * i)).getUTCMonth() + 1; return m >= 3 && m <= 5 ? 0 : m >= 6 && m <= 8 ? 1 : m >= 9 && m <= 11 ? 2 : 3; };
+const SEASON_NAME = ["봄", "여름", "가을", "겨울"];
+// 추첨일(제1~1252회) 서울 날씨: "평균기온,강수(0 없음/1 비/2 눈),최대풍속km/h[,큰비]" — Open-Meteo 과거 기상 자료
+const WX = "4,0,14|-2,0,8|3,0,15|-1,0,21|-12,0,19|-1,0,14|0,0,10|-2,0,7|-3,0,11|2,1,11|2,0,10|3,2,19|5,1,16|2,0,12|5,0,10|7,0,13|6,0,14|10,0,19|10,0,20|11,1,13|12,0,15|16,0,9|15,0,10|18,0,14|20,1,9|22,0,14|20,0,16|19,1,16|23,0,11|22,1,14|24,0,11|23,1,11|21,1,30|25,0,13|25,1,13|25,0,13|23,0,16|24,1,16|20,1,13|22,0,8|21,1,24|19,0,12|19,0,8|14,0,21|18,0,10|13,0,15|11,0,18|12,0,10|10,1,7|10,1,22|0,0,20|9,0,14|4,1,26|-1,0,9|-6,0,19|-4,0,14|1,0,13|-2,0,17|0,2,10|-9,0,16|0,0,8|-4,0,22|2,1,33|10,1,24|4,1,19|-6,0,20|6,0,10|5,0,13|8,0,15|5,0,17|11,0,12|15,0,18|11,0,22|17,0,17|17,0,11|15,0,11|15,0,15|19,0,10|23,0,14|23,0,22|22,1,15,1|23,1,9|23,1,8|23,0,12|22,1,18,1|26,0,12|28,0,10|27,0,15|25,1,11|22,0,10|23,0,14|23,0,9|17,1,21,1|21,1,16|19,0,9|12,0,16|17,0,15|15,0,20|11,0,10|13,0,11|7,0,16|3,0,7|7,0,18|7,0,19|7,1,19|2,0,11|2,0,9|-3,0,15|-6,0,15|-5,0,20|-4,0,14|-3,0,8|-2,2,22|-3,0,14|-4,0,14|-2,2,28|-5,0,20|-1,0,14|-3,0,27|3,0,15|5,0,19|8,1,17|13,1,19|8,0,20|12,0,12|20,0,12|12,0,12|15,0,17|15,0,11|20,0,10|18,0,8|20,0,17|22,0,12|24,0,13|24,1,16|23,1,14,1|25,1,17|28,0,7|25,1,16|29,1,7|26,0,18|22,1,19|22,0,14|22,0,13|23,1,7|22,1,24|20,0,10|21,1,10|15,0,10|13,0,18|8,0,16|8,0,14|15,0,8|7,0,11|1,0,11|6,0,17|-1,2,13|-3,0,16|-9,0,27|-6,0,14|-1,0,15|-7,0,17|2,0,11|0,0,10|0,0,10|-9,0,20|1,0,16|-1,0,19|4,0,12|3,1,15|6,0,17|7,0,20|7,0,25|8,1,17|7,0,15|10,0,13|10,0,14|11,0,15|16,1,22,1|14,0,22|17,0,13|17,1,18,1|21,0,12|18,1,14,1|20,0,13|23,0,9|22,1,12|24,1,9|24,1,15,1|23,1,19|24,1,12|28,0,9|26,1,10|25,0,23|26,1,13|24,0,8|19,1,16|21,0,10|20,0,10|20,0,8|20,0,16|17,0,14|18,0,12|13,0,16|14,1,15|5,0,17|5,0,10|5,0,11|-2,2,22|2,1,16|1,0,12|1,0,13|-4,0,10|-1,2,29|-5,0,14|0,0,9|-1,0,14|0,0,35|2,0,24|3,0,11|2,0,10|9,0,8|1,1,32|5,0,10|10,1,14|9,1,20|7,0,16|10,0,18|15,1,17|13,0,18|18,1,10|14,1,22|15,1,14|17,0,20|21,0,8|19,0,13|23,0,13|23,1,17|24,0,17|25,0,8|22,0,22|23,1,8|26,0,15|24,1,11,1|28,1,14|26,0,10|26,0,13|20,1,14,1|21,0,15|21,1,18,1|20,1,17|17,0,11|20,0,14|14,0,10|6,1,24|13,0,10|9,0,11|9,0,20|4,0,23|5,0,12|3,0,17|-1,0,19|0,2,21|1,0,11|-1,2,19|0,0,13|1,0,14|-4,0,10|-3,0,12|-2,0,11|-2,0,18|-4,0,25|-2,0,28|2,0,17|4,0,13|6,0,20|9,1,10|6,1,9|10,0,14|13,0,15|17,0,12|10,1,27|18,0,10|15,0,17|17,0,11|21,0,9|16,0,17|18,0,11|23,0,16|24,0,16|22,1,12|25,1,15|25,1,15|24,1,12,1|24,1,12|25,1,26|28,1,9|23,1,20|22,1,15|24,0,10|23,0,7|22,0,9|22,1,11|14,0,12|18,0,8|13,0,13|18,0,9|13,1,23|10,0,18|11,0,14|9,1,8|3,0,11|3,0,29|-8,0,15|0,0,13|1,1,15|-3,0,7|-2,0,9|-7,0,18|-2,0,7|-6,2,21|3,0,12|2,0,11|2,0,13|-3,0,15|3,0,11|1,0,18|0,0,24|12,1,13|3,0,14|7,0,17|15,0,12|12,0,12|9,1,23|13,1,21|19,0,17|14,1,16|15,1,14|19,0,16|21,0,13|19,0,14|21,1,12,1|24,0,12|23,0,10|23,1,8|24,1,29,1|23,0,11|25,0,10|26,0,9|25,0,9|23,0,13|21,0,12|23,0,8|19,1,16|20,0,13|20,0,13|17,1,17|15,0,12|14,1,26|15,0,13|15,1,25|15,0,14|5,0,23|-1,0,14|4,0,9|0,1,32|3,0,11|-8,0,22|-7,0,22|-2,2,14|-10,0,8|-10,0,8|-4,0,17|0,0,14|-5,0,10|-2,2,13|1,0,14|6,0,16|5,0,16|1,0,15|8,1,26|5,0,21|4,0,17|9,0,12|7,0,16|9,0,16|10,0,18|13,0,10|15,0,14|19,1,16|17,0,9|21,0,12|20,1,13|23,0,12|24,1,16|24,1,10|24,0,9|24,1,24,1|25,1,13|26,0,19|25,1,13|26,1,22|27,0,10|26,1,20|26,0,10|24,1,13,1|23,0,11|18,0,9|16,1,13|17,0,10|15,0,21|15,0,11|10,0,11|11,0,13|8,0,15|5,0,8|2,1,29|1,0,14|-3,0,22|-2,0,11|-10,0,24|-10,0,9|-4,0,14|-11,0,27|-5,0,15|-10,0,28|0,0,9|-5,0,16|1,0,13|3,0,17|1,0,14|4,0,19|7,0,14|2,0,18|7,0,10|9,0,15|11,0,14|8,0,27|14,1,27,1|15,1,15|14,0,20|16,1,11|20,0,9|18,1,16|23,0,13|23,0,10|19,1,20,1|24,1,11|22,1,11,1|24,1,8|24,1,10|25,1,10|27,1,12|24,1,18|23,1,7|25,0,10|24,0,21|21,0,13|24,1,13|18,0,13|12,0,13|15,0,9|14,1,20|16,0,9|13,1,8|19,1,15|11,0,17|11,1,20|5,0,14|5,1,13|-2,0,16|-5,0,16|-5,2,20|-3,0,8|-4,0,9|-2,0,13|1,2,12|-2,0,9|-4,0,18|-4,0,17|-6,0,19|1,0,18|5,0,17|3,0,16|9,1,12|3,1,31|5,0,22|4,0,12|9,0,12|12,1,28,1|14,0,16|16,0,20|16,0,11|18,0,12|18,0,17|21,0,10|24,0,10|22,0,18|26,0,13|23,1,22,1|23,0,11|23,1,15|26,0,5|27,0,10|30,0,15|26,0,9|25,1,12|24,1,17|23,0,10|21,1,31|20,0,14|19,0,8|16,0,18|18,0,10|14,0,10|14,0,16|14,1,23,1|7,0,11|10,0,20|5,1,19|1,0,12|-2,0,14|-11,0,17|3,0,12|-3,0,14|-1,2,7|-11,0,12|-2,2,17|-1,0,15|-9,0,20|-2,0,18|-12,0,9|-4,0,12|-2,0,24|-1,0,18|9,0,22|4,0,11|3,0,10|4,1,15|8,1,19|8,0,24|6,1,8|11,0,17|12,0,14|16,0,16|17,1,12|22,0,9|19,0,12|24,0,9|23,0,12|24,0,11|25,0,8|24,0,13|24,1,11,1|26,1,20|25,1,13|27,1,21|27,1,15,1|27,0,22|25,0,11|22,0,9|20,0,9|22,1,12|22,0,11|17,1,12|17,0,10|15,0,18|13,0,10|8,0,11|11,1,11|11,1,13|7,1,9|7,0,11|3,0,17|5,0,11|-4,0,14|-3,0,12|-6,0,18|-1,0,11|-2,0,10|-3,0,22|4,1,15|3,1,12|1,2,17|1,0,10|1,0,9|5,0,8|1,0,14|5,0,25|6,0,14|13,1,17|6,0,18|13,0,7|14,0,18|17,0,15|12,0,21|18,0,12|18,0,10|19,0,16|23,0,14|22,0,12|20,0,14|24,1,10|23,0,20|25,0,10|25,0,14|26,0,12|24,1,34|29,0,24|24,0,20|25,0,8|24,1,13|23,0,7|23,0,10|21,0,10|19,0,7|20,1,18|16,0,15|17,0,14|13,0,9|14,0,10|15,0,10|9,0,8|3,0,11|9,1,10|7,0,11|-5,0,21|-5,0,16|-2,2,22|-2,0,9|-4,0,9|-1,0,16|-4,0,20|2,0,13|-5,0,10|1,0,17|1,0,22|4,1,15|1,0,10|2,0,10|3,0,14|8,0,16|7,0,13|12,1,19|12,0,11|12,0,11|14,0,16|18,1,11|16,0,14|16,0,20|19,0,14|19,0,13|21,0,13|23,0,17|21,1,10|23,0,11|23,0,11|29,1,9|22,1,11|25,1,20,1|27,1,14|27,0,14|26,0,10|24,1,11|23,0,9|21,1,11|20,0,17|21,0,14|22,0,12|18,0,18|13,1,15|17,0,9|16,0,17|5,0,14|11,1,23|13,1,11|7,0,11|0,0,7|3,0,19|2,0,12|-2,0,8|1,2,18|4,0,20|-2,0,16|-1,0,10|-10,0,25|1,0,10|-3,0,14|10,1,21|1,0,20|2,2,12|11,1,27|1,0,19|9,0,13|5,0,15|12,0,18|11,0,17|14,1,28|12,0,13|14,0,23|15,0,18|18,0,14|21,0,11|20,0,13|20,0,13|23,0,17|22,0,13|21,0,22|24,1,15,1|26,0,14|21,1,21,1|27,0,12|26,1,12|29,0,8|28,0,12|29,0,11|21,0,16|23,1,9|23,0,7|22,1,15|21,0,9|20,0,7|17,1,21|16,0,8|16,0,10|8,0,16|13,0,22|9,0,16|11,0,11|0,2,9|3,0,7|-2,0,12|2,0,16|-2,0,8|0,0,9|2,0,11|-8,0,29|-5,0,10|-2,0,9|1,0,7|-5,0,21|-3,0,26|0,0,20|3,0,11|4,0,20|7,0,20|7,0,17|8,1,18|12,0,17|13,0,19|13,0,21|15,0,25|14,0,37|16,1,40|20,0,23|18,0,19|20,0,26|20,0,15|23,0,19|25,1,17|25,0,16|25,1,21,1|25,1,19,1|27,1,12|26,0,15|29,0,10|26,0,12|24,1,11|22,0,15|21,0,9|21,0,13|20,0,19|19,0,11|18,0,18|19,0,9|12,0,18|14,0,11|14,0,10|7,0,16|5,0,21|-3,0,25|1,1,21|0,0,12|-2,0,10|-6,0,24|3,0,12|0,2,8|-5,0,12|-5,2,11|0,0,17|-11,0,11|-7,0,25|-1,0,25|-4,0,24|0,0,12|4,0,13|1,0,18|4,0,12|5,0,19|10,0,19|4,0,32|9,1,18|16,0,15|12,0,18|15,0,20|14,1,14|15,0,18|18,0,15|21,0,17|22,1,18|20,0,12|22,0,16|23,1,13|21,0,20|25,0,16|27,0,12|29,1,11|29,0,17|29,0,11|25,0,14|23,0,20|23,0,19|19,0,12|21,0,14|19,0,22|17,0,12|16,1,28,1|10,0,10|11,0,10|8,0,26|8,0,10|10,0,14|3,0,10|2,2,22|2,0,11|-8,0,20|-4,0,9|2,0,10|-8,0,24|-4,0,17|1,0,11|1,0,12|-4,0,19|0,0,14|-6,0,20|-3,0,15|3,0,15|4,0,11|3,0,10|2,0,18|2,2,29|4,2,32|8,1,14|9,0,18|12,0,19|10,0,18|16,0,15|18,0,22|23,0,24|21,0,15|17,0,17|20,0,12|21,0,22|23,0,14|23,1,12|29,0,25|23,1,13|27,1,29|27,1,13|28,1,6|29,0,14|25,1,19|22,0,16|22,0,14|25,1,51|22,0,16|19,1,10|21,0,8|17,1,19|16,0,27|14,0,11|9,0,19|11,0,10|7,0,11|6,0,10|8,0,13|2,0,10|-2,0,12|1,1,20|-2,2,16|-1,0,12|-1,0,15|-1,0,13|-2,0,13|2,0,12|0,0,13|-1,0,23|7,1,16|3,1,32|6,0,10|4,0,12|2,0,23|9,1,14|6,0,19|8,0,30|8,0,18|12,0,15|12,0,32|18,0,17|15,1,26|16,1,12|18,0,20|21,0,12|23,0,13|24,0,14|23,0,18|22,0,16|22,1,15|24,0,18|24,1,12|23,1,20|24,1,22,1|23,1,17|25,1,19|24,1,16|26,1,14|21,0,12|20,1,15|19,0,19|18,0,18|18,0,14|15,0,12|11,0,12|7,0,24|11,1,19|12,0,22|10,0,11|4,0,14|-2,0,18|0,0,11|0,0,15|-6,0,21|0,0,14|-6,0,19|-13,0,20|-6,0,19|5,0,22|-2,2,20|4,0,21|3,0,12|6,0,18|7,0,22|5,0,24|6,0,15|9,1,14|11,1,21|14,1,22,1|10,0,16|8,0,24|16,0,20|10,1,20|13,0,31|21,1,12|16,0,21|15,1,17|18,0,21|22,0,13|20,0,13|21,1,10|23,1,28,1|23,1,16|26,1,12|29,0,9|28,1,15|26,0,10|25,0,21|24,1,41,1|22,0,16|21,0,19|22,0,12|22,0,9|20,0,12|20,1,11|20,0,13|10,1,26|10,0,10|12,0,10|11,0,11|5,0,9|7,0,9|0,0,9|-1,0,14|3,0,9|-6,2,15|-12,0,23|-6,0,9|-1,0,21|-2,0,11|-1,0,10|-4,0,18|-7,0,25|2,0,11|-2,0,24|4,1,32|1,0,32|9,1,21|3,2,19|12,1,25|6,0,18|14,0,21|10,0,22|15,0,10|12,0,21|17,0,23|15,0,28|18,0,20|19,0,23|24,0,12|22,1,17|22,1,17|24,0,20|27,0,8|25,0,15|24,1,12|24,1,14|29,1,13|27,1,14|24,1,10|26,1,15|20,0,18|23,0,17|21,0,14|24,1,12|16,0,14|18,0,8|13,0,12|15,0,9|12,0,17|12,0,11|5,0,12|15,1,25|9,0,15|5,1,20|1,2,18|0,0,11|-8,2,20|-10,0,11|-3,0,18|0,2,20|4,2,21|-7,0,11|-8,0,21|-3,0,15|-1,0,11|3,0,8|-1,0,20|4,0,13|11,0,17|6,0,20|11,0,13|15,0,15|7,0,23|11,1,14|14,0,18|13,1,27|12,1,29,1|16,0,13|19,0,26|18,1,11|20,0,23|21,1,16|21,0,17|24,0,11|26,0,14|24,0,13|24,1,27,1|26,1,23|28,0,14|28,0,18|24,1,15|27,0,14|25,0,11|23,0,9|24,0,11|23,1,9|20,0,16|19,1,19|15,0,10|14,1,10|9,0,21|12,0,9|16,1,15|0,0,10|-1,0,21|-3,0,9|0,0,22|11,0,16|-4,0,30|-8,0,8|-1,2,14|-2,2,12|-3,0,10|2,2,23|-2,0,14|1,1,12|-1,0,18|1,0,8|1,2,15|-2,2,33|-1,0,17|8,0,14|11,1,16|6,2,20|10,0,17|16,0,17|13,1,21|16,0,18|19,0,21|16,1,36|18,0,15|20,0,16|20,1,19|19,1,15|23,1,19|23,1,12|25,1,21,1|24,1,33|26,1,12|25,1,26|27,1,16,1|28,1,14|28,0,9|28,1,11|26,0,11|25,0,8|24,1,11|26,1,13|19,1,26|21,0,18|14,0,10|15,0,9|16,1,23|15,0,9|16,0,12|10,0,11|15,1,14|4,0,7|0,0,9|-2,0,14|-2,0,13|-1,2,18|-4,0,18|-2,0,9|-6,0,7|-1,0,5|3,0,14|0,0,8|-9,0,17|1,0,12|-3,0,14|4,1,9|4,0,11|10,0,16|10,0,15|2,2,24|7,1,9|14,2,18|14,1,20|11,0,15|11,1,17|12,1,18|18,1,21|15,0,14|22,0,13|23,1,17|25,0,15|21,1,13|25,1,10|27,0,13|30,0,11|24,1,18,1|32,0,10|31,0,12|24,1,7|27,0,14|29,0,11|27,1,10|26,1,19,1|23,1,13,1|19,1,13|21,0,9|21,0,8|20,1,19|16,1,14|13,0,9|12,0,15|12,0,10|7,0,6|8,0,12|4,0,12|0,2,12|1,2,11|5,1,15|-4,0,6|-6,0,7|1,2,32|-2,0,12|-7,0,15|-6,0,11|-9,0,19|4,0,10|8,0,19|6,0,12|-1,0,13|6,0,13|6,0,10|10,0,10|14,1,17|10,0,15|18,0,10|17,0,15|16,1,14|16,0,14|24,0,15|18,0,10|21,0,13|22,0,12|24,0,13|22,1,20,1|26,0,9|26,0,13|28,0,10|25,1,21,1|27,1,13|29,1,15|29,1,18|25,1,9|24,1,12,1|26,1,10|23,0,15|21,0,5|24,0,14|21,0,7|17,0,10|19,0,7|18,0,18|15,1,7|11,0,13|4,0,11|10,1,9|-2,0,14|6,0,23".split("|").map(s => s.split(",").map(Number));
+const tempBand = t => t < 0 ? 0 : t < 10 ? 1 : t < 20 ? 2 : 3;
+function wxMatch(i) {
+  const w = WX[i]; if (!w) return false;
+  const sky = +$("#wxSky").value, wind = +$("#wxWind").value;
+  if (tempBand(w[0]) !== +$("#wxTemp").value) return false;
+  if (sky === 3 ? !(w[1] === 1 && w[3] === 1) : w[1] !== sky) return false;
+  if (wind === 0 && w[2] >= 20) return false;
+  if (wind === 1 && w[2] < 30) return false;
+  return true;
+}
+function weatherCounts() { const c = Array(46).fill(0); let k = 0; for (let i = 0; i < N; i++) if (wxMatch(i)) { k++; for (const n of MAIN[i]) c[n]++; } return [c, k]; }
+function showWeather() {
+  const el = document.getElementById("wxTop"); if (!el || !document.getElementById("wxTemp")) return;
+  const [c, k] = weatherCounts();
+  if (!k) { el.innerHTML = "이 조건과 같은 날씨의 추첨일이 없어요. 조건을 바꿔 보세요."; return; }
+  const top = [...Array(45)].map((_, i) => i + 1).sort((a, b) => c[b] - c[a] || a - b).slice(0, 6);
+  el.innerHTML = `같은 날씨 추첨 ${k}회 중 상위: <b class="num">${top.map(n => `${n}번 ${c[n]}회`).join(" · ")}</b>` + (k < 20 ? " (표본이 적어 참고만)" : "");
+}
+function seasonCounts(s) { const c = Array(46).fill(0); let k = 0; for (let i = 0; i < N; i++) if (seasonOf(i) === s) { k++; for (const n of MAIN[i]) c[n]++; } return [c, k]; }
+function showSeason() {
+  const sel = document.getElementById("season"); if (!sel) return;
+  const s = +sel.value, [c, k] = seasonCounts(s);
+  const top = [...Array(45)].map((_, i) => i + 1).sort((a, b) => c[b] - c[a] || a - b).slice(0, 6);
+  document.getElementById("seasonTop").innerHTML = `${SEASON_NAME[s]} ${k}회 추첨 중 상위: <b class="num">${top.map(n => `${n}번 ${c[n]}회`).join(" · ")}</b>`;
+}
+function rebuild() {
+  N = DRAWS.length;
+  MAIN = DRAWS.map(d => d.slice(0, 6));
+  PAST = new Set(MAIN.map(m => m.join(",")));
+  GAP = gaps();
+  PAIR = Array.from({ length: 46 }, () => Array(46).fill(0));
+  for (const m of MAIN) for (const a of m) for (const b of m) if (a !== b) PAIR[a][b]++;
+  // 꼬리 물기: a가 나온 회차의 바로 다음 회에 b가 나온 횟수
+  FOLLOW = Array.from({ length: 46 }, () => Array(46).fill(0));
+  for (let i = 0; i < N - 1; i++) for (const a of MAIN[i]) for (const b of MAIN[i + 1]) FOLLOW[a][b]++;
+  TAIL = Array(46).fill(0);
+  for (let n = 1; n <= 45; n++) for (const l of MAIN[N - 1]) TAIL[n] += FOLLOW[l][n];
+  const el = document.getElementById("followTop");
+  if (el) {
+    const top = [...Array(45)].map((_, i) => i + 1).sort((a, b) => TAIL[b] - TAIL[a] || a - b).slice(0, 6);
+    el.innerHTML = `제${N}회 번호 기준 상위: <b class="num">${top.map(n => `${n}번 ${TAIL[n]}회`).join(" · ")}</b> (직전 6개 번호 각각 뒤에 나온 횟수의 합)`;
+  }
+}
+const $ = s => document.querySelector(s);
+const ballCls = n => n <= 10 ? "" : n <= 20 ? "c2" : n <= 30 ? "c3" : n <= 40 ? "c4" : "c5";
+const ball = (n, size = "") => `<span class="ball ${size} ${ballCls(n)}">${n}</span>`;
+
+// 로또는 2002.12.07(제1회)부터 매주 토요일 추첨 — i번째(0부터) 회차의 추첨일
+function drawDate(i) { const d = new Date(Date.UTC(2002, 11, 7 + 7 * i)); return `${d.getUTCFullYear()}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCDate()).padStart(2, "0")}`; }
+function showMeta() {
+  for (const id of ["#lastNo", "#lastNo2", "#lastNo3"]) $(id).textContent = N;
+  $("#snapDate").textContent = drawDate(N - 1);
+}
+
+let range = 0;
+function counts(r) {
+  const c = Array(46).fill(0);
+  const src = r ? MAIN.slice(-r) : MAIN;
+  for (const m of src) for (const n of m) c[n]++;
+  return c;
+}
+function gaps() {
+  const g = Array(46).fill(N);
+  for (let i = N - 1; i >= 0; i--) for (const n of MAIN[i]) if (g[n] === N) g[n] = N - 1 - i;
+  return g;
+}
+rebuild();
+
+function cssVar(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function drawChart() {
+  const c = counts(range);
+  const svg = $("#chart");
+  const W = 900, H = 220, pl = 30, pr = 6, pt = 18, pb = 26;
+  const vals = c.slice(1); const max = Math.max(...vals); const min = Math.min(...vals);
+  const top = Math.ceil(max * 1.08) || 1;
+  const bw = (W - pl - pr) / 45;
+  const y = v => pt + (H - pt - pb) * (1 - v / top);
+  const colors = ["--b1", "--b2", "--b3", "--b4", "--b5"].map(cssVar);
+  const muted = cssVar("--muted"), line = cssVar("--line"), fg = cssVar("--fg");
+  const avg = vals.reduce((a, b) => a + b, 0) / 45;
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
+  const step = top > 100 ? 50 : top > 40 ? 10 : top > 12 ? 5 : 1;
+  for (let t = 0; t <= top; t += step) {
+    s += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="${line}" stroke-width="1"/>`;
+    s += `<text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="${muted}" font-family="IBM Plex Mono,monospace">${t}</text>`;
+  }
+  for (let n = 1; n <= 45; n++) {
+    const v = c[n], x = pl + (n - 1) * bw + 2, w = bw - 4;
+    const col = colors[n <= 10 ? 0 : n <= 20 ? 1 : n <= 30 ? 2 : n <= 40 ? 3 : 4];
+    const op = v === max || v === min ? 1 : .78;
+    s += `<rect x="${x}" y="${y(v)}" width="${w}" height="${Math.max(0, y(0) - y(v))}" rx="2" fill="${col}" opacity="${op}"><title>${n}번: ${v}회</title></rect>`;
+    s += `<text x="${x + w / 2}" y="${H - 9}" text-anchor="middle" font-size="10" fill="${muted}" font-family="IBM Plex Mono,monospace">${n}</text>`;
+    s += `<text x="${x + w / 2}" y="${y(v) - 4}" text-anchor="middle" font-size="9" fill="${fg}" font-weight="${v === max || v === min ? 700 : 400}" font-family="IBM Plex Mono,monospace">${v}</text>`;
+  }
+  s += `<line x1="${pl}" x2="${W - pr}" y1="${y(avg)}" y2="${y(avg)}" stroke="${fg}" stroke-dasharray="4 4" stroke-width="1" opacity=".5"/>`;
+  $("#avgCap").textContent = `점선은 평균 ${avg.toFixed(1)}회`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+
+  const order = [...Array(45)].map((_, i) => i + 1);
+  const hot = [...order].sort((a, b) => c[b] - c[a] || a - b).slice(0, 6);
+  const cold = [...order].sort((a, b) => c[a] - c[b] || a - b).slice(0, 6);
+  const due = [...order].sort((a, b) => GAP[b] - GAP[a] || a - b).slice(0, 6);
+  $("#hot").innerHTML = hot.map(n => ball(n, "sm")).join("");
+  $("#cold").innerHTML = cold.map(n => ball(n, "sm")).join("");
+  $("#due").innerHTML = due.map(n => `<span title="${GAP[n]}회째 안 나옴">${ball(n, "sm")}</span>`).join("");
+  $("#hotCap").textContent = hot.map(n => `${n}번 ${c[n]}회`).slice(0, 3).join(" · ");
+  $("#coldCap").textContent = cold.map(n => `${n}번 ${c[n]}회`).slice(0, 3).join(" · ");
+  $("#due").nextElementSibling.textContent = "마지막 출현 후 " + due.slice(0, 3).map(n => `${n}번 ${GAP[n]}회`).join(" · ");
+}
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  range = +b.dataset.range;
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  drawChart();
+}));
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawChart);
+new MutationObserver(drawChart).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+/* ---------- filters ---------- */
+const sumOf = a => a.reduce((x, y) => x + y, 0);
+function acValue(a) { const s = new Set(); for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) s.add(Math.abs(a[j] - a[i])); return s.size - 5; }
+function maxRun(a) { let best = 1, cur = 1; for (let i = 1; i < a.length; i++) { cur = a[i] === a[i - 1] + 1 ? cur + 1 : 1; best = Math.max(best, cur); } return best; }
+const FILTERS = {
+  oe: a => { const o = a.filter(n => n % 2).length; return o >= 2 && o <= 4; },
+  hl: a => { const l = a.filter(n => n <= 22).length; return l >= 2 && l <= 4; },
+  sum: a => { const s = sumOf(a); return s >= +$("#sumMin").value && s <= +$("#sumMax").value; },
+  run: a => maxRun(a) < 3,
+  dec: a => { const c = {}; for (const n of a) { const k = Math.floor((n - 1) / 10); c[k] = (c[k] || 0) + 1; } return Math.max(...Object.values(c)) < 3; },
+  end: a => { const c = {}; for (const n of a) c[n % 10] = (c[n % 10] || 0) + 1; return Math.max(...Object.values(c)) < 3; },
+  ac: a => acValue(a) >= 7,
+  last: a => { const p = new Set(MAIN[N - 1]); const k = a.filter(n => p.has(n)).length; return k >= 1 && k <= 2; },
+};
+function histRate(key) {
+  if (key === "last") { let ok = 0; for (let i = 1; i < N; i++) { const p = new Set(MAIN[i - 1]); const k = MAIN[i].filter(n => p.has(n)).length; if (k >= 1 && k <= 2) ok++; } return ok / (N - 1); }
+  return MAIN.filter(m => FILTERS[key](m)).length / N;
+}
+function showRates() {
+  document.querySelectorAll("[data-rate]").forEach(el => { el.textContent = Math.round(histRate(el.dataset.rate) * 100) + "%"; });
+}
+["#sumMin", "#sumMax"].forEach(s => $(s).addEventListener("input", () => { document.querySelector('[data-rate="sum"]').textContent = Math.round(histRate("sum") * 100) + "%"; }));
+
+/* ---------- fixed / excluded grid ---------- */
+const state = Array(46).fill(0); // 0 none, 1 fixed, 2 excluded
+const grid = $("#grid45");
+for (let n = 1; n <= 45; n++) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "pick"; b.textContent = n; b.id = "pk" + n;
+  b.setAttribute("aria-label", n + "번");
+  b.addEventListener("click", () => {
+    const fixedCount = state.filter(v => v === 1).length;
+    let next = (state[n] + 1) % 3;
+    if (next === 1 && fixedCount >= 5) next = 2;
+    state[n] = next; paintGrid();
+  });
+  grid.appendChild(b);
+}
+function paintGrid() {
+  for (let n = 1; n <= 45; n++) {
+    const b = $("#pk" + n);
+    b.classList.toggle("fix", state[n] === 1); b.classList.toggle("ex", state[n] === 2);
+    b.setAttribute("aria-pressed", state[n] ? "true" : "false");
+    b.title = state[n] === 1 ? "고정" : state[n] === 2 ? "제외" : "";
+  }
+  const f = state.filter(v => v === 1).length, e = state.filter(v => v === 2).length;
+  const fx = []; for (let n = 1; n <= 45; n++) if (state[n] === 1) fx.push(n);
+  $("#companion").innerHTML = fx.map(n => {
+    const row = PAIR[n]; let best = 0; for (let m = 1; m <= 45; m++) if (m !== n && row[m] > best) best = row[m];
+    const tops = []; for (let m = 1; m <= 45; m++) if (m !== n && row[m] === best) tops.push(m);
+    return `<span><span class="num">${n}</span>번과 가장 많이 함께 나온 번호: <span class="num">${tops.join("·")}</span>번 (${tops.length > 1 ? "각 " : ""}${best}회)</span>`;
+  }).join("");
+  const tg = $("#together");
+  if (fx.length >= 3) {
+    const hits = [];
+    for (let i = N - 1; i >= 0; i--) if (fx.every(n => MAIN[i].includes(n))) hits.push(i);
+    const date = drawDate;
+    tg.innerHTML = hits.length
+      ? `<div class="th">고정한 ${fx.join("·")}번이 모두 들어간 역대 당첨번호 ${hits.length}회</div><div class="list">` +
+        hits.map(i => `<div class="tr"><span class="no">제${i + 1}회 · ${date(i)}</span><span class="balls">${MAIN[i].map(n => `<span class="ball sm ${ballCls(n)} ${fx.includes(n) ? "" : "dim"}">${n}</span>`).join("")}</span></div>`).join("") + `</div>`
+      : `<div class="th">고정한 ${fx.join("·")}번이 모두 들어간 역대 당첨번호는 없어요</div>`;
+    tg.hidden = false;
+  } else { tg.hidden = true; tg.innerHTML = ""; }
+  $("#pickInfo").textContent = `고정 ${f}개 · 제외 ${e}개` + (f >= 5 ? " (고정은 5개까지)" : "");
+}
+$("#clearPick").addEventListener("click", () => { state.fill(0); paintGrid(); });
+
+/* ---------- weights + generate ---------- */
+function weights() {
+  const w = Array(46).fill(0);
+  const c = counts(range);
+  const rec = counts(10);
+  const parts = [];
+  const norm = arr => { const v = arr.slice(1); const mean = v.reduce((a, b) => a + b, 0) / 45 || 1; return arr.map(x => x / mean); };
+  if ($("#w-hot").checked) parts.push(norm(c.map(x => x + 1)));
+  if ($("#w-cold").checked) { const mx = Math.max(...c.slice(1)); parts.push(norm(c.map(x => mx - x + 1))); }
+  if ($("#w-due").checked) parts.push(norm(GAP.map(g => g + 1)));
+  if ($("#w-recent").checked) parts.push(norm(rec.map(x => x + 0.5)));
+  if ($("#w-follow").checked) parts.push(norm(TAIL.map(x => x + 1)));
+  if ($("#w-season").checked) parts.push(norm(seasonCounts(+$("#season").value)[0].map(x => x + 1)));
+  if ($("#w-weather").checked && weatherCounts()[1]) parts.push(norm(weatherCounts()[0].map(x => x + 1)));
+  for (let n = 1; n <= 45; n++) w[n] = parts.length ? parts.reduce((s, p) => s + p[n], 0) : 1;
+  return w;
+}
+function pickOne(pool, w) {
+  let tot = 0; for (const n of pool) tot += w[n];
+  let r = Math.random() * tot;
+  for (const n of pool) { r -= w[n]; if (r <= 0) return n; }
+  return pool[pool.length - 1];
+}
+function generate() {
+  const k = +$("#sets").value;
+  const w = weights();
+  const fixed = []; const pool0 = [];
+  for (let n = 1; n <= 45; n++) { if (state[n] === 1) fixed.push(n); else if (state[n] !== 2) pool0.push(n); }
+  if (fixed.length + pool0.length < 6) return { err: "제외한 번호가 너무 많아요. 뽑을 수 있는 번호가 6개보다 적습니다." };
+  const active = Object.keys(FILTERS).filter(key => $("#f-" + key).checked);
+  const noDup = $("#f-dup").checked;
+  if ($("#f-sum").checked && +$("#sumMin").value > +$("#sumMax").value) return { err: "합계 범위의 앞 숫자가 뒤 숫자보다 커요." };
+  const out = []; const seen = new Set(); let tries = 0;
+  while (out.length < k && tries < 60000) {
+    tries++;
+    const a = [...fixed]; const pool = [...pool0];
+    while (a.length < 6) { const n = pickOne(pool, w); a.push(n); pool.splice(pool.indexOf(n), 1); }
+    a.sort((x, y) => x - y);
+    const key = a.join(",");
+    if (seen.has(key)) continue;
+    if (noDup && PAST.has(key)) continue;
+    if (!active.every(f => FILTERS[f](a))) continue;
+    seen.add(key); out.push(a);
+  }
+  return { out, tries, err: out.length < k ? `조건이 너무 까다로워서 ${out.length}세트만 찾았어요. 필터나 고정·제외 번호를 줄여 보세요.` : "" };
+}
+let lastSets = [];
+/* ---------- 공 섞기 효과 (테스트) ---------- */
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const animOn = () => $("#animOn").checked && !reduceMotion;
+try { const v = localStorage.getItem("lotto-anim"); if (v !== null) $("#animOn").checked = v === "1"; } catch {}
+$("#animOn").addEventListener("change", () => { try { localStorage.setItem("lotto-anim", $("#animOn").checked ? "1" : "0"); } catch {} });
+let mixing = false;
+function mixThen(done) {
+  if (mixing) return; mixing = true; $("#go").disabled = true;
+  const drum = $("#drum"); drum.hidden = false;
+  $("#results").innerHTML = ""; $("#resInfo").textContent = "공을 섞는 중…";
+  drum.querySelectorAll(".ball").forEach(b => b.remove());
+  const W = drum.clientWidth, H = drum.clientHeight, R = 17;
+  const balls = [];
+  const nums = [...Array(45)].map((_, i) => i + 1).sort(() => Math.random() - .5).slice(0, 24);
+  for (const n of nums) {
+    const el = document.createElement("span"); el.className = `ball ${ballCls(n)}`; el.textContent = n; drum.appendChild(el);
+    balls.push({ el, x: W / 2 + (Math.random() - .5) * 60, y: H - 30 - Math.random() * 20, z: (Math.random() - .5) * 120,
+      vx: (Math.random() - .5) * 14, vy: -6 - Math.random() * 10, vz: (Math.random() - .5) * 10, rot: Math.random() * 360, vr: (Math.random() - .5) * 30 });
+  }
+  const T = 1700, t0 = performance.now();
+  function step(now) {
+    const k = (now - t0) / T, calm = k > .7 ? Math.max(0, 1 - (k - .7) / .3) : 1;
+    for (const b of balls) {
+      // 바닥의 바람(공기 분사)이 공을 띄우는 추첨기 느낌
+      b.vy += 0.9; if (b.y > H - 40 && calm > 0) b.vy -= (3.2 + Math.random() * 2.4) * calm;
+      b.vx += (Math.random() - .5) * 2.2 * calm; b.vz += (Math.random() - .5) * 2.2 * calm;
+      b.vx *= .985; b.vz *= .985;
+      b.x += b.vx; b.y += b.vy; b.z += b.vz; b.rot += b.vr * (0.3 + calm);
+      if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * .8; } if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * .8; }
+      if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) * .7; } if (b.y > H - R) { b.y = H - R; b.vy = -Math.abs(b.vy) * (.35 + .4 * calm); }
+      if (b.z < -110) { b.z = -110; b.vz = Math.abs(b.vz); } if (b.z > 110) { b.z = 110; b.vz = -Math.abs(b.vz); }
+      const s = 0.75 + (b.z + 110) / 220 * 0.55;
+      b.el.style.transform = `translate3d(${b.x - R}px,${b.y - R}px,${b.z}px) rotate(${b.rot}deg) scale(${s})`;
+      b.el.style.zIndex = Math.round(b.z + 200);
+      b.el.style.filter = `brightness(${0.75 + (b.z + 110) / 220 * 0.35})`;
+    }
+    if (k < 1) requestAnimationFrame(step);
+    else { drum.hidden = true; mixing = false; $("#go").disabled = false; done(); }
+  }
+  requestAnimationFrame(step);
+}
+function reveal(sets) {
+  render(sets, false);
+  document.querySelectorAll("#results .set").forEach((row, i) => {
+    row.classList.remove("new"); row.classList.add("reveal");
+    row.querySelectorAll(".ball").forEach((b, j) => b.style.animationDelay = `${(i * 6 + j) * 70}ms`);
+    row.querySelector(".meta").style.animationDelay = `${(i * 6 + 6) * 70}ms`;
+  });
+}
+function render(sets, example) {
+  $("#results").innerHTML = sets.map((a, i) => {
+    const o = a.filter(n => n % 2).length, l = a.filter(n => n <= 22).length;
+    return `<div class="set ${example ? "example" : "new"}"><span class="idx">${String.fromCharCode(65 + i)}</span><div class="balls">${a.map(n => ball(n, "lg")).join("")}</div><div class="meta">합 ${sumOf(a)} · 홀짝 ${o}:${6 - o} · 고저 ${l}:${6 - l} · AC ${acValue(a)}</div></div>`;
+  }).join("");
+}
+$("#go").addEventListener("click", () => {
+  const r = generate();
+  $("#msg").textContent = r.err || "";
+  if (!r.out) return;
+  lastSets = r.out;
+  const methods = ["hot", "cold", "due", "recent", "follow", "season", "weather"].filter(m => $("#w-" + m).checked).length;
+  const info = (methods ? `방식 ${methods}개 혼합` : "완전 무작위") + ` · 후보 ${r.tries.toLocaleString()}개 중 선별`;
+  if (animOn()) mixThen(() => { reveal(r.out); $("#resInfo").textContent = info; }); else { render(r.out, false); $("#resInfo").textContent = info; }
+});
+$("#copy").addEventListener("click", async () => {
+  if (!lastSets.length) return;
+  const txt = lastSets.map((a, i) => `${String.fromCharCode(65 + i)}: ${a.join(" ")}`).join("\n");
+  try { await navigator.clipboard.writeText(txt); $("#copy").textContent = "복사됨"; }
+  catch { $("#msg").textContent = txt; $("#copy").textContent = "아래 글자를 복사하세요"; }
+  setTimeout(() => $("#copy").textContent = "번호 복사", 1800);
+});
+
+function nextPick() {
+  const all = counts(0), rec = counts(20), last = MAIN[N - 1];
+  const norm = a => { const v = a.slice(1), mn = Math.min(...v), mx = Math.max(...v); return a.map(x => mx > mn ? (x - mn) / (mx - mn) : 0); };
+  const co = Array(46).fill(0);
+  for (let n = 1; n <= 45; n++) for (const l of last) if (l !== n) co[n] += PAIR[l][n];
+  const A = norm(all), R = norm(rec), C = norm(co);
+  const score = Array(46).fill(0);
+  for (let n = 1; n <= 45; n++) score[n] = 0.4 * A[n] + 0.3 * R[n] + 0.3 * C[n];
+  return [...Array(45)].map((_, i) => i + 1).sort((a, b) => score[b] - score[a] || a - b).slice(0, 6).map(n => [n, score[n]]);
+}
+function showNext() {
+  const d = DRAWS[N - 1];
+  $("#prevNo").textContent = `제${N}회 · ${drawDate(N - 1)}`;
+  $("#prevBalls").innerHTML = d.slice(0, 6).map(n => ball(n, "lg")).join("") + `<span class="nb-plus">+</span>` + ball(d[6], "lg");
+  $("#nextNo").textContent = N + 1;
+  $("#nextBalls").innerHTML = nextPick().sort((a, b) => a[0] - b[0]).map(([n, s]) => `<span class="nb-score">${ball(n, "lg")}<small>${Math.round(s * 100)}점</small></span>`).join("");
+}
+// 배합 조건 카드 높이를 추천 번호 카드에 맞춤 (안쪽에서 스크롤)
+const fitCombo = () => { if (innerWidth > 820) $("#combo").style.height = Math.max(560, $("#resultPanel").offsetHeight) + "px"; else $("#combo").style.height = ""; };
+new ResizeObserver(fitCombo).observe($("#resultPanel")); addEventListener("resize", fitCombo);
+$("#season").value = seasonOf(N); // 다음 추첨일의 계절
+$("#season").addEventListener("change", showSeason);
+$("#wxTemp").value = 1; $("#wxSky").value = 0; $("#wxWind").value = -1;
+["#wxTemp", "#wxSky", "#wxWind"].forEach(s => $(s).addEventListener("change", showWeather));
+showMeta(); showNext(); showSeason(); showWeather();
+$("#go2").addEventListener("click", () => { $("#go").click(); $("#resultPanel").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); }); drawChart(); showRates(); paintGrid();
+
+/* ---------- 최신 회차 업데이트 ----------
+   기본 데이터(제1~1251회)는 이 파일에 들어 있고, 그 뒤 회차는 extra.json에 쌓입니다.
+   업데이트 버튼은 Claude 데스크톱 앱의 내장 브라우저로 동행복권 당첨번호를 읽어 오고,
+   편집 권한이 있으면 extra.json에 저장해서 다음에 열 때도 유지됩니다. */
+const BASE_N = DRAWS.length;
+let extra = [];
+const validDraw = d => Array.isArray(d) && d.length === 7 && d.every(n => Number.isInteger(n) && n >= 1 && n <= 45) && new Set(d.slice(0, 6)).size === 6;
+function applyExtra(list) {
+  extra = list.filter(validDraw).map(d => [...d.slice(0, 6)].sort((a, b) => a - b).concat(d[6]));
+  DRAWS = DRAWS.slice(0, BASE_N).concat(extra);
+  rebuild(); showMeta(); showNext(); showSeason(); showWeather(); drawChart(); showRates(); paintGrid();
+}
+fetch("extra.json", { cache: "no-store" }).then(r => r.ok ? r.json() : []).then(j => { if (Array.isArray(j) && j.length) applyExtra(j); }).catch(() => {});
+
+const BROWSER = "host:claude_browser";
+const API = n => `https://www.dhlottery.co.kr/lt645/selectPstLt645InfoNew.do?srchDir=center&srchLtEpsd=${n}`;
+function textOf(res) {
+  if (typeof res?.payload === "string") return res.payload;
+  const b = (res?.content || []).find(c => c.type === "text");
+  return b ? b.text : JSON.stringify(res?.payload ?? "");
+}
+async function readDraws(mcp, n) {
+  await mcp.callTool(BROWSER, "navigate", { url: API(n) }, { cache: false });
+  const txt = textOf(await mcp.callTool(BROWSER, "get_page_text", { max_chars: 20000 }, { cache: false }));
+  const s = txt.indexOf("{"), e = txt.lastIndexOf("}");
+  if (s < 0 || e < s) throw { code: "parse" };
+  const list = JSON.parse(txt.slice(s, e + 1))?.data?.list;
+  if (!Array.isArray(list)) throw { code: "parse" };
+  return list;
+}
+const updMsg = t => { $("#updMsg").textContent = t; };
+$("#wxToday").addEventListener("click", async () => {
+  const note = $("#wxNote");
+  const mcp = await (window.claude?.use("mcp") ?? Promise.resolve(null)).catch(() => null);
+  const FC = "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&daily=temperature_2m_mean,rain_sum,snowfall_sum,wind_speed_10m_max&timezone=Asia%2FSeoul&forecast_days=1";
+  note.textContent = "오늘 서울 예보를 불러오는 중…";
+  try {
+    let d;
+    if (mcp) {
+      await mcp.callTool(BROWSER, "navigate", { url: FC }, { cache: false });
+      const txt = textOf(await mcp.callTool(BROWSER, "get_page_text", { max_chars: 5000 }, { cache: false }));
+      d = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)).daily;
+    } else {
+      // 내려받은 html 파일을 브라우저로 열었을 때는 바로 가져옴
+      d = (await (await fetch(FC)).json()).daily;
+    }
+    const tm = d.temperature_2m_mean[0], rain = d.rain_sum[0], snow = d.snowfall_sum[0], wind = d.wind_speed_10m_max[0];
+    $("#wxTemp").value = tempBand(tm);
+    $("#wxSky").value = snow >= 0.2 ? 2 : rain >= 30 ? 3 : rain >= 1 ? 1 : 0;
+    $("#wxWind").value = wind >= 30 ? 1 : -1;
+    note.textContent = `서울 ${d.time[0]} 예보: 평균 ${Math.round(tm)}℃, 비 ${rain}mm, 눈 ${snow}cm, 최대풍속 ${Math.round(wind)}km/h`;
+    showWeather();
+  } catch (err) {
+    note.textContent = "예보를 불러오지 못했어요. 위에서 직접 골라 주세요.";
+  }
+});
+$("#upd").addEventListener("click", async () => {
+  const btn = $("#upd");
+  const mcp = await (window.claude?.use("mcp") ?? Promise.resolve(null)).catch(() => null);
+  if (!mcp) { updMsg("업데이트는 Claude 데스크톱 앱에서 이 페이지를 열었을 때만 돼요."); return; }
+  btn.disabled = true; updMsg("동행복권에서 새 회차를 확인하는 중…");
+  const found = {};
+  try {
+    let n = N + 1;
+    for (let guard = 0; guard < 30; guard++) {
+      const list = await readDraws(mcp, n);
+      for (const d of list) if (d.ltEpsd > N) found[d.ltEpsd] = [d.tm1WnNo, d.tm2WnNo, d.tm3WnNo, d.tm4WnNo, d.tm5WnNo, d.tm6WnNo, d.bnsWnNo].map(Number);
+      if (!found[n]) break;
+      while (found[n]) n++;
+    }
+  } catch (err) {
+    console.warn("lotto update failed", err);
+    btn.disabled = false;
+    const c = err?.code;
+    updMsg(c === "server_not_connected" || c === "not_granted" || c === "not_in_manifest" || c === "capability_disabled"
+      ? "업데이트는 Claude 데스크톱 앱에서 이 페이지를 열었을 때만 돼요."
+      : c === "cancelled" ? "브라우저 사용을 허락하지 않아서 업데이트를 멈췄어요."
+      : "동행복권 데이터를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    return;
+  }
+  const add = [];
+  for (let k = N + 1; found[k]; k++) add.push(found[k]);
+  if (!add.length) { btn.disabled = false; updMsg(`이미 최신이에요 (제${N}회).`); return; }
+  applyExtra(extra.concat(add));
+  updMsg(`제${N - add.length + 1}회~제${N}회 ${add.length}개 회차를 추가했어요.`);
+  try {
+    const art = await window.claude?.use("artifact");
+    if (!art) throw { code: "not_granted" };
+    await art.publish({ "extra.json": JSON.stringify(extra) });
+    updMsg(`제${N}회까지 업데이트하고 저장했어요.`);
+  } catch (err) {
+    if (err?.code !== "conflict") updMsg(`제${N}회까지 반영했어요. 저장 권한이 없어 이 화면에서만 유지돼요.`);
+  }
+  btn.disabled = false;
+});
+// 첫 화면 예시: 기본 조건으로 바로 한 번 뽑아 둠
+(() => { const r = generate(); if (r.out) { lastSets = r.out; render(r.out, false); $("#resInfo").textContent = "예시로 한 번 뽑아 둔 결과예요 · 버튼을 누르면 새로 뽑습니다"; } })();
+// 웹에 올린 파일로 열면 오늘 서울 예보를 바로 불러와 날씨 조건을 채움
+if (!window.claude) $("#wxToday").click();
+</script>
+</body>
+</html>
