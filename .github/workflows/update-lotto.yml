@@ -1,0 +1,31 @@
+name: 로또 새 회차 반영
+
+on:
+  schedule:
+    - cron: "0 0 * * 0"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 새 회차 받아 오기
+        run: node scripts/update-lotto.mjs
+      - name: 바뀐 게 있으면 저장
+        run: |
+          if git diff --quiet -- extra.json; then
+            echo "바뀐 것 없음"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add extra.json
+            git commit -m "로또 새 회차 반영"
+            git push
+          fi
