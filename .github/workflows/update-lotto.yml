@@ -2,6 +2,7 @@ name: 로또 새 회차 반영
 
 on:
   schedule:
+    - cron: "10 12 * * 6"
     - cron: "0 0 * * 0"
   workflow_dispatch: {}
 
