@@ -248,6 +248,8 @@ button,select,label,.pick{touch-action:manipulation;-webkit-tap-highlight-color:
         <label class="opt"><input type="checkbox" id="w-due"><span><span class="t">오래 안 나온 번호 우대</span><br><span class="d">마지막으로 나온 지 오래될수록 잘 뽑힘</span><br><span class="d" id="dueTop"></span></span><span></span></label>
         <label class="opt"><input type="checkbox" id="w-recent"><span><span class="t">최근 10회 흐름 우대</span><br><span class="d">최근 10회 안에 나온 번호일수록 잘 뽑힘</span><br><span class="d" id="recentTop"></span></span><span></span></label>
         <label class="opt"><input type="checkbox" id="w-follow"><span><span class="t">직전 당첨번호에 꼬리를 무는 번호 우대</span><br><span class="d">직전 회차 번호가 나왔던 회차의 <b>바로 다음 회</b>에 자주 나온 번호일수록 잘 뽑힘</span><br><span class="d follow-top" id="followTop"></span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-sumband"><span><span class="t">6개 합계가 가장 많이 나온 구간 우대</span><br><span class="d">역대 당첨번호 6개의 합을 10단위 구간(예: 130~139)으로 세서, 자주 나온 구간의 조합일수록 잘 뽑힘</span><br><span class="d" id="sumbandTop"></span></span><span></span></label>
+        <label class="opt"><input type="checkbox" id="w-trio"><span><span class="t">3개 동반출현 우대</span><br><span class="d">역대 당첨번호에서 3개가 함께 나온 묶음(트리오)을 세서, 함께 나온 횟수가 많은 묶음을 품은 조합일수록 잘 뽑힘</span><br><span class="d" id="trioTop"></span></span><span></span></label>
         <label class="opt"><input type="checkbox" id="w-holiday"><span><span class="t">그달의 공휴일 숫자와 가장 많이 겹친 번호 우대</span><br><span class="d">역대 회차마다 그 회차가 있던 달의 공휴일 날짜(예: 12월 25일 → 25)와 당첨번호가 겹친 횟수를 세서, 많이 겹친 번호일수록 잘 뽑힘. 설·추석·대체공휴일·선거일 포함</span><br><span class="d" id="holTop"></span></span><span></span></label>
         <label class="opt"><input type="checkbox" id="w-season"><span><span class="t">그 계절 많이 나왔던 번호 우대</span><br><span class="inline-in">계절 <select id="season"><option value="0">봄 (3·4·5월)</option><option value="1">여름 (6·7·8월)</option><option value="2">가을 (9·10·11월)</option><option value="3">겨울 (12·1·2월)</option></select></span><br><span class="d" id="seasonTop"></span></span><span></span></label>
         <div class="opt wx-opt"><input type="checkbox" id="w-weather" aria-labelledby="wxT"><span><label for="w-weather" class="t" id="wxT">오늘과 날씨가 같았던 날 많이 나온 번호 우대</label><br>
@@ -560,7 +562,29 @@ function showOverlap() {
       list.slice(0, 8).map(n => `<span class="ov-item" title="${by[n].join(", ")}">${ball(n, "sm")}<small>${cnt[n]}개 방식</small></span>`).join("") + `</div>`
     : `<div class="ov-h">체크한 방식들의 상위 6개에 겹친 번호가 없어요</div>`;
 }
+// 6개 합계 10단위 구간별 출현 횟수
+function sumBands() { const c = {}; for (const m of MAIN) { const b = Math.floor(sumOf(m) / 10) * 10; c[b] = (c[b] || 0) + 1; } return c; }
+function showSumBand() {
+  const el = document.getElementById("sumbandTop"); if (!el) return;
+  const c = sumBands(), top = Object.keys(c).map(Number).sort((a, b) => c[b] - c[a] || a - b).slice(0, 3);
+  el.innerHTML = `가장 많이 나온 합계: <b class="num">${top.map(b => `${b}~${b + 9} (${c[b]}회)`).join(" · ")}</b>`;
+}
+// 3개 동반출현(트리오) 횟수
+function trioCounts() {
+  const c = new Map();
+  for (const m of MAIN) { const s = [...m].sort((x, y) => x - y);
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 5; j++) for (let l = j + 1; l < 6; l++) { const k = s[i] * 2116 + s[j] * 46 + s[l]; c.set(k, (c.get(k) || 0) + 1); } }
+  return c;
+}
+function trioScore(a, c) { let t = 0; for (let i = 0; i < 4; i++) for (let j = i + 1; j < 5; j++) for (let l = j + 1; l < 6; l++) t += c.get(a[i] * 2116 + a[j] * 46 + a[l]) || 0; return t; }
+function showTrio() {
+  const el = document.getElementById("trioTop"); if (!el) return;
+  const c = trioCounts(), top = [...c.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 5);
+  const nm = k => `${Math.floor(k / 2116)}·${Math.floor(k / 46) % 46}·${k % 46}`;
+  el.innerHTML = `가장 많이 함께 나온 3개: <b class="num">${top.map(([k, v]) => `${nm(k)} (${v}회)`).join(" · ")}</b>`;
+}
 function showBasicTops() {
+  showSumBand(); showTrio();
   const c = counts(range), rec = counts(10), mx = Math.max(...c.slice(1));
   const set = (id, arr, fmt) => { const el = document.getElementById(id); if (el) el.innerHTML = `상위: <b class="num">${top6(arr).map(fmt).join(" · ")}</b>`; };
   set("hotTop", c, n => `${n}번 ${c[n]}회`);
@@ -584,6 +608,9 @@ function generate() {
   const active = Object.keys(FILTERS).filter(key => $("#f-" + key).checked);
   const noDup = $("#f-dup").checked;
   if ($("#f-sum").checked && +$("#sumMin").value > +$("#sumMax").value) return { err: "합계 범위의 앞 숫자가 뒤 숫자보다 커요." };
+  const SB = $("#w-sumband").checked ? sumBands() : null, SBmax = SB ? Math.max(...Object.values(SB)) : 1;
+  const TR = $("#w-trio").checked ? trioCounts() : null;
+  const TRavg = 20 * MAIN.length * 20 / 14190; // 무작위 조합의 평균 점수
   const out = []; const seen = new Set(); let tries = 0;
   while (out.length < k && tries < 60000) {
     tries++;
@@ -594,6 +621,8 @@ function generate() {
     if (seen.has(key)) continue;
     if (noDup && PAST.has(key)) continue;
     if (!active.every(f => FILTERS[f](a))) continue;
+    if (SB && Math.random() > (SB[Math.floor(sumOf(a) / 10) * 10] || 0) / SBmax) continue; // 자주 나온 합계 구간일수록 잘 통과
+    if (TR && Math.random() > Math.min(1, Math.exp((trioScore(a, TR) - TRavg * 1.5) / 4))) continue; // 함께 자주 나온 3개 묶음이 많을수록 잘 통과
     seen.add(key); out.push(a);
   }
   return { out, tries, err: out.length < k ? `조건이 너무 까다로워서 ${out.length}세트만 찾았어요. 필터나 고정·제외 번호를 줄여 보세요.` : "" };
@@ -659,7 +688,7 @@ $("#go").addEventListener("click", () => {
   $("#msg").textContent = r.err || "";
   if (!r.out) return;
   lastSets = r.out;
-  const methods = ["hot", "cold", "due", "recent", "follow", "holiday", "season", "weather"].filter(m => $("#w-" + m).checked).length;
+  const methods = ["hot", "cold", "due", "recent", "follow", "sumband", "trio", "holiday", "season", "weather"].filter(m => $("#w-" + m).checked).length;
   const info = (methods ? `방식 ${methods}개 혼합` : "완전 무작위") + ` · 후보 ${r.tries.toLocaleString()}개 중 선별`;
   if (animOn()) mixThen(() => { reveal(r.out); $("#resInfo").textContent = info; }); else { render(r.out, false); $("#resInfo").textContent = info; }
 });
